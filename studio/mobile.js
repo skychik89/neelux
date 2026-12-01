@@ -13,6 +13,7 @@ import {CLIENT_VIEWS,dueLead} from './client-model.js';
 
 const $=id=>document.getElementById(id),root=$('content');
 let pendingInvite=(location.hash.match(/^#partner-invite\/([a-f0-9]{64})$/i)||[])[1]||'',inviteCompleting=false;
+let submittedTeamInvite=false;
 let epoch=0,routeSeq=0,team=null,installPrompt=null,registration=null,aiLead=null,searchTimer=null,updating=false;
 let dirtyCheck=()=>false,currentHash='#today',navigationPrompt=null,activeWriter=null,writerDraft=null;
 const clientListState={term:'',stage:'',view:'all',sort:'recent'};
@@ -37,7 +38,60 @@ async function login(existing=false){if(pendingInvite&&!existing)return inviteRe
  const submit=h('button',{class:'btn primary m-primary-block',type:'submit'},'Войти в Studio');
  const f=h('form',{},h('img',{class:'m-logo',src:'icons--icon192.png',alt:''}),h('h1',{},'Ваша Studio.\nТеперь с телефона.'),note('Войдите с тем же логином и паролем, что и на компьютере.'),label('Логин',user),label('Пароль',pass),show,err,submit);
  f.onsubmit=async e=>{e.preventDefault();submit.disabled=true;err.textContent='';try{if(!navigator.onLine)throw Error('Для входа нужен интернет');await cloud.signIn(user.value.trim(),pass.value);pass.value='';if(pendingInvite){await cloud.rpc('partner_invite_claim',{p_token:pendingInvite});pendingInvite='';}history.replaceState(null,'',location.pathname+location.search+'#today');await boot();}catch(x){err.textContent=x.message;}finally{submit.disabled=false;}};
- put(root,h('div',{class:'m-login card'},f,h('p',{class:'m-privacy'},'Клиенты, задачи и баланс остаются в действующей базе Neelux. Не передавайте свой пароль коллегам.'),button('Как установить на телефон',()=>help(root,false),'btn ghost m-install')));
+ put(root,h('div',{class:'m-login card'},f,!pendingInvite?button('Подать заявку в команду',()=>openTeamRegistration(),'btn m-primary-block m-install'):null,button('Как установить на телефон',()=>help(root,false),'btn ghost m-install')));
+}
+
+function teamInviteFromHash() {
+ return location.hash.match(/^#register(?:\/([a-z0-9_-]{1,48}))?$/i);
+}
+
+async function openTeamRegistration() {
+ const match=teamInviteFromHash();
+ if(!match)history.replaceState(null,'',location.pathname+location.search+'#register');
+ reset();
+ const stamp=epoch;
+ await window.NeeluxAppearance.reset();
+ if(stamp!==epoch)return;
+
+ const name=h('input',{name:'name',autocomplete:'name',maxlength:100,required:true});
+ const username=h('input',{name:'username',autocomplete:'username',autocapitalize:'none',spellcheck:'false',maxlength:32,required:true});
+ const password=h('input',{name:'password',type:'password',autocomplete:'new-password',minlength:8,required:true});
+ const telegram=h('input',{name:'telegram',placeholder:'@username',autocapitalize:'none',spellcheck:'false',maxlength:64});
+ const invite=h('input',{name:'invite',value:(match?.[1]||'').toUpperCase(),placeholder:'Код от того, кто вас пригласил',autocapitalize:'characters',spellcheck:'false',maxlength:48});
+ const privacy=h('a',{class:'m-text-link',href:'https://neelux.space/privacy.html',target:'_blank',rel:'noopener noreferrer'},'Политика конфиденциальности');
+ const error=h('p',{class:'m-error',role:'alert'});
+ const submit=h('button',{class:'btn primary m-primary-block',type:'submit'},'Отправить заявку');
+ const back=button('Уже есть аккаунт — войти',()=>{
+  history.replaceState(null,'',location.pathname+location.search);
+  return login();
+ },'btn ghost m-primary-block m-install');
+ const registrationForm=h('form',{},h('img',{class:'m-logo',src:'icons--icon192.png',alt:''}),h('h1',{},'Заявка в команду'),
+  note('Создайте аккаунт Studio. Рабочие разделы откроются после одобрения руководителем.'),
+  label('Имя и фамилия',name),label('Новый логин Studio',username),note('Латиница, цифры, точка или подчёркивание.'),
+  label('Пароль — от 8 символов',password),label('Telegram — по желанию',telegram),
+  label('Код приглашения — если есть',invite),error,submit);
+
+ registrationForm.onsubmit=async event=>{
+  event.preventDefault();
+  if(submit.disabled)return;
+  error.textContent='';
+  if(!name.value.trim()){error.textContent='Укажите имя';name.focus();return;}
+  if(password.value.length<8){error.textContent='Нужно не менее 8 символов';password.focus();return;}
+  if(!navigator.onLine){error.textContent='Для отправки заявки нужен интернет.';return;}
+  submit.disabled=true;
+  back.disabled=true;
+  try{
+   const code=invite.value.trim().toUpperCase();
+   await cloud.signUp({username:username.value,password:password.value,displayName:name.value,telegram:telegram.value,invite:code});
+   password.value='';
+   if(stamp!==epoch)return;
+   submittedTeamInvite=Boolean(code);
+   history.replaceState(null,'',location.pathname+location.search+'#today');
+   await boot();
+  }catch(e){if(stamp===epoch)error.textContent=e.message;}
+  finally{submit.disabled=false;back.disabled=false;}
+ };
+ put(root,h('article',{class:'card m-login'},registrationForm,back,h('p',{class:'m-privacy'},privacy)));
 }
 
 async function inviteRegister(){
@@ -48,12 +102,13 @@ async function inviteRegister(){
  put(root,h('article',{class:'card m-login'},f,button('Уже есть аккаунт — войти и подключить',()=>login(true),'btn ghost'),note('После регистрации владелец Studio одобрит доступ. Личный пароль никому сообщать не нужно.')));
 }
 
-async function boot(){if(pendingInvite&&!inviteCompleting)return inviteRegister();const stamp=++epoch;put(root,card(h('h1',{},'Открываю Studio…'),note('Проверяю вход.')));try{const me=await cloud.myProfile();if(stamp!==epoch)return;if(!me)return login();ctx.me=me;
- if(me.status!=='active'){put(root,card(h('h1',{},'Доступ пока ограничен'),note('Обратитесь к руководителю. Ваши данные сохранены.'),button('Проверить доступ',()=>boot(),'btn primary'),button('Выйти',logout)));return;}
+async function boot(){if(pendingInvite&&!inviteCompleting)return inviteRegister();const stamp=++epoch;put(root,card(h('h1',{},'Открываю Studio…'),note('Проверяю вход.')));try{const me=await cloud.myProfile();if(stamp!==epoch)return;if(!me)return teamInviteFromHash()?openTeamRegistration():login();ctx.me=me;
+ if(me.status==='pending'){put(root,card(h('h1',{},'Заявка на рассмотрении'),note('Аккаунт создан. Руководитель должен одобрить доступ к Studio.'),submittedTeamInvite&&!me.invited_by?note('Код приглашения не привязался. Сообщите руководителю, от кого получили приглашение.'):null,button('Проверить доступ',()=>boot(),'btn primary'),button('Выйти',logout)));return;}
+ if(me.status!=='active'){put(root,card(h('h1',{},'Доступ пока ограничен'),note('Обратитесь к руководителю.'),button('Проверить доступ',()=>boot(),'btn primary'),button('Выйти',logout)));return;}
  ctx.workspace=await cloud.rpc('current_workspace');if(stamp!==epoch)return;
  team=await cloud.teamSettings();if(stamp!==epoch)return;ctx.team=team;if(ctx.workspace.mode!=='partner')bindBriefs(me);await window.NeeluxAppearance.bind(me.id);$('account-label').textContent=me.display_name||me.username;renderNav('today');await route();
  }catch(e){if(stamp!==epoch)return;if(e.code==='auth')return login();put(root,card(h('h1',{},'Не удалось подключиться'),h('p',{class:'m-error'},e.message),note('Вход сохранён. Данные не удалялись.'),button('Повторить',boot,'btn primary'),button('Выйти из этого аккаунта',logout,'btn ghost')));}}
-async function logout(){if(!await confirmBox('Выйти из Studio?','Данные в базе останутся. Несохранённые изменения и черновик AI на телефоне будут закрыты. Для повторного входа понадобятся логин и пароль.','Выйти'))return;reset();await cloud.signOut();await login();}
+async function logout(){if(!await confirmBox('Выйти из Studio?','Данные в базе останутся. Несохранённые изменения и черновик AI на телефоне будут закрыты. Для повторного входа понадобятся логин и пароль.','Выйти'))return;submittedTeamInvite=false;reset();await cloud.signOut();await login();}
 async function route({force=false}={}){if(!ctx.me)return;const target=location.hash||'#today';if(dirtyCheck()&&(force||target!==currentHash)){if(!await discardChanges()){history.replaceState(null,'',currentHash);return;}}activeWriter?.abort();activeWriter=null;dirtyCheck=()=>false;const me=ctx.me,stamp=epoch,seq=++routeSeq;const raw=location.hash.slice(1)||'today',[name,id]=raw.split('/');const routeName=Object.hasOwn(names,name)?name:'today';renderNav(routeName);root.classList.remove('m-enter');root.setAttribute('aria-busy','true');put(root,h('div',{class:'m-skeleton','aria-label':'Загрузка'}),note('Обновляю данные…'));const page=h('div',{});
  try{if(ctx.workspace?.mode==='partner'){if(routeName==='more'){put(page,intro('Мой кабинет'),stack(cardLink('Моя команда','Обычная Studio для ваших сотрудников','tasks','users'),cardLink('Данные кабинета','Каталог и пароль','help','sliders'),cardLink('Оформление','Четыре привычные темы','settings','sliders'),button('Выйти',logout,'btn ghost')));}else if(routeName==='settings')await settings(page,me);else await renderPartner(page,({today:'home',tasks:'team',help:'settings'})[routeName]||routeName,{mobile:true,go});}else if(routeName==='handoffs')await renderHandoffs(page,{mobile:true});else if(routeName==='partnerAdmin')await renderPartnerAdmin(page);else if(routeName==='clients'&&id)await client(page,me,id);else await ({today,clients,tasks,ai,more,balance,cases,templates,feedback,settings,help})[routeName](page,me);if(!live(stamp,me.id)||seq!==routeSeq)return;if(!['today','clients','tasks','ai','more'].includes(routeName))page.prepend(button('Назад в меню',()=>go('more'),'btn ghost m-back'));put(root,...page.childNodes);currentHash=location.hash||'#today';dirtyCheck=page._dirtyCheck||(()=>false);activateBriefs(root);root.classList.add('m-enter');window.scrollTo({top:0,behavior:'instant'});root.focus({preventScroll:true});document.title=`${names[routeName]} · Neelux Studio`;}catch(e){if(!live(stamp,me.id)||seq!==routeSeq)return;if(e.code==='auth')return login();put(root,intro(names[routeName]),card(h('h2',{},'Не удалось открыть раздел'),h('p',{class:'m-error'},e.message),note('Данные сохранены. Проверьте интернет и попробуйте ещё раз.'),button('Повторить',route,'btn primary'),button('На сегодня',()=>go('today'),'btn ghost')));}finally{if(seq===routeSeq)root.removeAttribute('aria-busy');}}
 async function today(page,me){
@@ -200,7 +255,7 @@ async function more(page,me){
 }
 
 async function help(page,me){const content=stack(card(h('h2',{},'Установить на iPhone'),h('p',{},'Откройте эту страницу в Safari → «Поделиться» → «На экран Домой». Если есть переключатель «Открывать как веб-приложение», включите его.')),card(h('h2',{},'Установить на Android'),h('p',{},'Откройте страницу в Chrome → меню ⋮ → «Установить приложение» или «Добавить на главный экран».'),installPrompt?button('Установить Neelux',async()=>{await installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;},'btn primary'):null),card(h('h2',{},'Уведомления через Telegram'),note('Напоминания приходят в @workneelux_bot после привязки вашего аккаунта.'),me?button('Подключить мой Telegram',async()=>{const code=await data.rpc(me,'tg_link_code');const text=typeof code==='string'?code:code?.code;if(!text)throw Error('Не удалось получить код привязки');const a=h('a',{href:`https://t.me/workneelux_bot?start=${encodeURIComponent(text)}`,class:'btn',target:'_blank',rel:'noopener noreferrer'},'Открыть бота и нажать Start');const box=card(note('Перейдите по ссылке и подтвердите запуск бота.'),a);content.append(box);box.scrollIntoView({block:'nearest',behavior:'smooth'});},'btn'):null),card(h('h2',{},'Что доступно на телефоне'),note('Клиенты, заметки и напоминания, задачи, Neelux AI, кейсы, шаблоны, баланс и обратная связь работают с общей базой.'),note('Сборщики, локальные файлы проектов и автоматизация встроенных WhatsApp/VK остаются в компьютерной Studio. Контакты на телефоне открываются отдельными приложениями.')),card(h('h2',{},'Связь и обновления'),note('Для рабочих данных нужен интернет. Без сети открывается только оболочка; отправка изменений не ставится в скрытую очередь.'),registration?.waiting?button('Установить готовое обновление',()=>{updating=true;registration.waiting.postMessage({type:'ACTIVATE_UPDATE'});},'btn primary'):null,link('https://neelux.space/privacy.html','Политика конфиденциальности'),note('Мобильная версия '+NEELUX_MOBILE_CONFIG.version)));put(page,intro('Установка и помощь'),content);if(!me)page.append(button('Вернуться ко входу',login,'btn ghost'));}
-$('refresh').onclick=()=>ctx.me?route({force:true}):boot();window.addEventListener('hashchange',()=>{if(ctx.me)route();});
+$('refresh').onclick=()=>ctx.me?.status==='active'?route({force:true}):boot();window.addEventListener('hashchange',()=>{if(ctx.me?.status==='active')route();});
 window.NeeluxApplyUpdate=async reg=>{if(!reg.waiting)return;if(!await confirmBox('Обновить Studio?','Сохранённые данные останутся в базе. Несохранённые изменения и черновик AI на этом телефоне будут закрыты.','Обновить'))return;dirtyCheck=()=>false;updating=true;reg.waiting.postMessage({type:'ACTIVATE_UPDATE'});};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;});
 function network(){const offline=!navigator.onLine;$('offline').hidden=!offline;if(!offline&&ctx.me&&!dirtyCheck())route();}
