@@ -1,5 +1,5 @@
 {
-  "version": "f1c2c0676e217d58",
+  "version": "af75eb384011cadc",
   "assets": [
     "browser-bridge.js",
     "client-brief.js",
@@ -38,6 +38,7 @@
     "shared--liquid-background.png",
     "shared--liquid-ui.css",
     "shared--message-format.js",
+    "shared--partner-commission.js",
     "shared--partner-workspace.js",
     "shared--partner.css",
     "shared--session-manager.js",

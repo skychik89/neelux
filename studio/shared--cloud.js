@@ -79,6 +79,18 @@ export async function signUp({username, password, displayName, telegram, invite}
  if (!s.access_token) throw new CloudError('Email not confirmed', 'auth');
  await sessions.acceptLogin(ticket, s);
 }
+export async function teamInviteTerms(code) {
+ const s=await server();
+ let response;
+ try {
+  response=await fetch(`${s.url}/rest/v1/rpc/team_invite_terms`,{
+   method:'POST',headers:{apikey:s.key,'Content-Type':'application/json'},
+   body:JSON.stringify({p_code:code}),signal:AbortSignal.timeout(10000)
+  });
+ }catch{throw new CloudError('Не удалось проверить код. Проверьте подключение и повторите.','network');}
+ if(!response.ok)throw new CloudError('Проверка кода временно недоступна. Повторите позже.','api');
+ return response.json();
+}
 export async function signOut() {await sessions.signOut();}
 export async function changePassword(password) {
  if (String(password).length < 6) throw new CloudError('Пароль должен быть не короче 6 символов', 'input');

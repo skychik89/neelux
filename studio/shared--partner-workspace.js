@@ -1,4 +1,5 @@
 import * as cloud from './shared--cloud.js';
+import {renderPartnerCodes,teamInviteLink} from './shared--partner-commission.js';
 import {h,put,button,ctx,toast,fmt,form,copy,confirmBox,link} from './shared--ui.js';
 import {PARTNER_STAGES,ORIGINS,normalizeCompany} from './shared--handoff-core.js';
 import {openHandoff,renderHandoffs} from './shared--handoff.js';
@@ -12,8 +13,20 @@ export async function renderPartner(root,section,{go=()=>{},mobile=false}={}){
  const header=(title,subtitle)=>h('header',{class:'heading'},h('div',{},h('p',{class:'eyebrow'},workspace.brand||'Личный кабинет партнёра'),h('h1',{},title),h('p',{class:'muted'},subtitle)));
  if(section==='handoffs')return renderHandoffs(root,{mobile,partner:true,receive:async(row,item)=>partnerCall({action:'receive',request_id:row.id,item_id:item.id})});
  if(section==='team'){
-  const rows=await cloud.select('profiles',`or=(leader_id.eq.${actor},invited_by.eq.${actor})&select=id,display_name,username,status,role&order=created_at.desc`);if(!live(actor))return;
-  put(root,header('Моя команда','Сотрудники работают в обычной Studio. Ваш личный кабинет и отдельная база им не передаются.'),h('article',{class:'card'},h('h2',{},'Приглашение сотрудника'),h('p',{},'Обычный код команды: '+(ctx.me.invite_code||'появится после активации аккаунта')),ctx.me.invite_code?button('Скопировать код',()=>copy(ctx.me.invite_code),'btn'):null,h('p',{class:'muted'},'Новый сотрудник регистрируется в настольной Studio с этим кодом. Одобрение и начисления — по действующим правилам.')),h('div',{class:'handoff-list'},rows.map(p=>h('article',{class:'card'},h('b',{},p.display_name||p.username),h('p',{},p.status==='active'?'Активен':p.status==='pending'?'Ожидает одобрения':'Доступ ограничен')))));return;
+  const [rows,commission]=await Promise.all([
+   cloud.select('profiles',`or=(leader_id.eq.${actor},invited_by.eq.${actor})&select=id,display_name,username,status,role&order=created_at.desc`),
+   cloud.rpc('worker_commission')
+  ]);
+  if(!live(actor))return;
+  const code=ctx.me.invite_code,codeList=h('div',{class:'handoff-list'});
+  const codes=h('details',{},h('summary',{},'Дополнительные коды и заявки'),codeList);
+  codes.ontoggle=()=>{if(codes.open)renderPartnerCodes(codeList,{id:actor}).catch(e=>put(codeList,h('p',{role:'alert'},e.message)));};
+  put(root,header('Моя команда','Приглашайте сотрудников в обычную Studio.'),
+   h('article',{class:'card'},h('h2',{},'Приглашение сотрудника'),
+    h('p',{},'Ставка для приглашённых: '+commission.invite_rate+'% с подтверждённой сделки.'),
+    code?h('div',{class:'actions'},button('Скопировать ссылку',()=>copy(teamInviteLink(code),'Ссылка скопирована'),'btn primary'),button('Скопировать код',()=>copy(code,'Код скопирован'),'btn')):null,
+    h('p',{class:'muted'},'По ссылке можно подать заявку с телефона. Доступ открывается после одобрения.'),codes),
+   h('div',{class:'handoff-list'},rows.map(p=>h('article',{class:'card'},h('b',{},p.display_name||p.username),h('p',{},p.status==='active'?'Активен':p.status==='pending'?'Ожидает одобрения':'Доступ ограничен')))));return;
  }
  if(section==='settings'){
   put(root,header('Мой кабинет','Оформление Studio сохранено. Данные компаний находятся в отдельной базе.'),h('article',{class:'card'},h('h2',{},'Каталог для помощника'),h('p',{},'Подтверждённая продукция: '+(workspace.catalog?.products||[]).join(', ')),h('p',{},'Цены и условия: '+(workspace.catalog?.pricing||'Уточняются индивидуально')),h('p',{class:'muted'},'Передайте владельцу актуальный ассортимент, тиражи, сроки и условия. Помощник не будет придумывать недостающие сведения.')),h('article',{class:'card'},h('h2',{},'Аккаунт'),h('p',{},ctx.me.display_name+' · '+ctx.me.username),button('Изменить пароль',()=>form({title:'Новый пароль',fields:[{name:'password',label:'Не короче 8 символов',type:'password',required:true}],onSubmit:async v=>{if(v.password.length<8)throw Error('Нужно не менее 8 символов');await cloud.changePassword(v.password);toast('Пароль изменён');}}),'btn')));return;

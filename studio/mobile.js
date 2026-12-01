@@ -1,4 +1,5 @@
 import {renderPartner,renderPartnerAdmin} from './shared--partner-workspace.js';
+import {renderPartnerCommission} from './shared--partner-commission.js';
 import {renderHandoffs,openHandoff} from './shared--handoff.js';
 import * as cloud from './shared--cloud.js';
 import * as data from './data.js';
@@ -9,7 +10,7 @@ import {approvedCases} from './shared--knowledge-core.js';
 import {CASES,SECTORS} from './shared--case-catalog.js';
 import {detectChannel,formatMessage} from './shared--message-format.js';
 import {mobileBrief,activateBriefs,bindBriefs,briefToggle} from './client-brief.js';
-import {CLIENT_VIEWS,dueLead} from './client-model.js';
+import {CLIENT_VIEWS,activeLead,dueLead} from './client-model.js';
 
 const $=id=>document.getElementById(id),root=$('content');
 let pendingInvite=(location.hash.match(/^#partner-invite\/([a-f0-9]{64})$/i)||[])[1]||'',inviteCompleting=false;
@@ -17,7 +18,7 @@ let submittedTeamInvite=false;
 let epoch=0,routeSeq=0,team=null,installPrompt=null,registration=null,aiLead=null,searchTimer=null,updating=false;
 let dirtyCheck=()=>false,currentHash='#today',navigationPrompt=null,activeWriter=null,writerDraft=null;
 const clientListState={term:'',stage:'',view:'all',sort:'recent'};
-const names={handoffs:'Передачи клиентов',partnerAdmin:'Кабинет Влада',today:'Сегодня',clients:'Клиенты',tasks:'Задачи',ai:'Neelux AI',more:'Ещё',balance:'Баланс',cases:'Кейсы',templates:'Шаблоны',feedback:'Обратная связь',settings:'Оформление',help:'Установка и помощь'};
+const names={handoffs:'Передачи клиентов',partnerAdmin:'Кабинет Влада',partnerRates:'Партнёры',today:'Сегодня',clients:'Клиенты',tasks:'Задачи',ai:'Neelux AI',more:'Ещё',balance:'Баланс',cases:'Кейсы',templates:'Шаблоны',feedback:'Обратная связь',settings:'Оформление',help:'Установка и помощь'};
 const iconName={handoffs:'send',today:'home',clients:'users',tasks:'task',ai:'spark',more:'sliders'};
 const ico=n=>{const e=document.createElementNS('http://www.w3.org/2000/svg','svg');e.setAttribute('class','ic');e.setAttribute('aria-hidden','true');const u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#i-'+n);e.append(u);return e;};
 const stack=(...children)=>h('div',{class:'m-stack'},children);
@@ -60,6 +61,20 @@ async function openTeamRegistration() {
  const invite=h('input',{name:'invite',value:(match?.[1]||'').toUpperCase(),placeholder:'Код от того, кто вас пригласил',autocapitalize:'characters',spellcheck:'false',maxlength:48});
  const privacy=h('a',{class:'m-text-link',href:'https://neelux.space/privacy.html',target:'_blank',rel:'noopener noreferrer'},'Политика конфиденциальности');
  const error=h('p',{class:'m-error',role:'alert'});
+ const terms=h('p',{class:'m-subtle',role:'status'});
+ const checkCode=async code=>{
+  const result=await cloud.teamInviteTerms(code);
+  if(!result?.valid)throw Error('Код не найден или отключён. Уточните его у пригласившего.');
+  return `Ставка по приглашению — ${Number(result.rate).toLocaleString('ru-RU')}%.`;
+ };
+ const preview=button('Проверить код',async()=>{
+  const code=invite.value.trim().toUpperCase();
+  try{
+   const message=code?await checkCode(code):'Введите код из приглашения.';
+   if(invite.value.trim().toUpperCase()===code)terms.textContent=message;
+  }catch(e){if(invite.value.trim().toUpperCase()===code)terms.textContent=e.message;}
+ },'btn ghost');
+ invite.oninput=()=>{terms.textContent='';};
  const submit=h('button',{class:'btn primary m-primary-block',type:'submit'},'Отправить заявку');
  const back=button('Уже есть аккаунт — войти',()=>{
   history.replaceState(null,'',location.pathname+location.search);
@@ -69,7 +84,7 @@ async function openTeamRegistration() {
   note('Создайте аккаунт Studio. Рабочие разделы откроются после одобрения руководителем.'),
   label('Имя и фамилия',name),label('Новый логин Studio',username),note('Латиница, цифры, точка или подчёркивание.'),
   label('Пароль — от 8 символов',password),label('Telegram — по желанию',telegram),
-  label('Код приглашения — если есть',invite),error,submit);
+  label('Код приглашения — если есть',invite),preview,terms,error,submit);
 
  registrationForm.onsubmit=async event=>{
   event.preventDefault();
@@ -82,6 +97,8 @@ async function openTeamRegistration() {
   back.disabled=true;
   try{
    const code=invite.value.trim().toUpperCase();
+   invite.disabled=true;
+   if(code)await checkCode(code);
    await cloud.signUp({username:username.value,password:password.value,displayName:name.value,telegram:telegram.value,invite:code});
    password.value='';
    if(stamp!==epoch)return;
@@ -89,7 +106,7 @@ async function openTeamRegistration() {
    history.replaceState(null,'',location.pathname+location.search+'#today');
    await boot();
   }catch(e){if(stamp===epoch)error.textContent=e.message;}
-  finally{submit.disabled=false;back.disabled=false;}
+  finally{submit.disabled=false;back.disabled=false;invite.disabled=false;}
  };
  put(root,h('article',{class:'card m-login'},registrationForm,back,h('p',{class:'m-privacy'},privacy)));
 }
@@ -110,7 +127,7 @@ async function boot(){if(pendingInvite&&!inviteCompleting)return inviteRegister(
  }catch(e){if(stamp!==epoch)return;if(e.code==='auth')return login();put(root,card(h('h1',{},'Не удалось подключиться'),h('p',{class:'m-error'},e.message),note('Вход сохранён. Данные не удалялись.'),button('Повторить',boot,'btn primary'),button('Выйти из этого аккаунта',logout,'btn ghost')));}}
 async function logout(){if(!await confirmBox('Выйти из Studio?','Данные в базе останутся. Несохранённые изменения и черновик AI на телефоне будут закрыты. Для повторного входа понадобятся логин и пароль.','Выйти'))return;submittedTeamInvite=false;reset();await cloud.signOut();await login();}
 async function route({force=false}={}){if(!ctx.me)return;const target=location.hash||'#today';if(dirtyCheck()&&(force||target!==currentHash)){if(!await discardChanges()){history.replaceState(null,'',currentHash);return;}}activeWriter?.abort();activeWriter=null;dirtyCheck=()=>false;const me=ctx.me,stamp=epoch,seq=++routeSeq;const raw=location.hash.slice(1)||'today',[name,id]=raw.split('/');const routeName=Object.hasOwn(names,name)?name:'today';renderNav(routeName);root.classList.remove('m-enter');root.setAttribute('aria-busy','true');put(root,h('div',{class:'m-skeleton','aria-label':'Загрузка'}),note('Обновляю данные…'));const page=h('div',{});
- try{if(ctx.workspace?.mode==='partner'){if(routeName==='more'){put(page,intro('Мой кабинет'),stack(cardLink('Моя команда','Обычная Studio для ваших сотрудников','tasks','users'),cardLink('Данные кабинета','Каталог и пароль','help','sliders'),cardLink('Оформление','Четыре привычные темы','settings','sliders'),button('Выйти',logout,'btn ghost')));}else if(routeName==='settings')await settings(page,me);else await renderPartner(page,({today:'home',tasks:'team',help:'settings'})[routeName]||routeName,{mobile:true,go});}else if(routeName==='handoffs')await renderHandoffs(page,{mobile:true});else if(routeName==='partnerAdmin')await renderPartnerAdmin(page);else if(routeName==='clients'&&id)await client(page,me,id);else await ({today,clients,tasks,ai,more,balance,cases,templates,feedback,settings,help})[routeName](page,me);if(!live(stamp,me.id)||seq!==routeSeq)return;if(!['today','clients','tasks','ai','more'].includes(routeName))page.prepend(button('Назад в меню',()=>go('more'),'btn ghost m-back'));put(root,...page.childNodes);currentHash=location.hash||'#today';dirtyCheck=page._dirtyCheck||(()=>false);activateBriefs(root);root.classList.add('m-enter');window.scrollTo({top:0,behavior:'instant'});root.focus({preventScroll:true});document.title=`${names[routeName]} · Neelux Studio`;}catch(e){if(!live(stamp,me.id)||seq!==routeSeq)return;if(e.code==='auth')return login();put(root,intro(names[routeName]),card(h('h2',{},'Не удалось открыть раздел'),h('p',{class:'m-error'},e.message),note('Данные сохранены. Проверьте интернет и попробуйте ещё раз.'),button('Повторить',route,'btn primary'),button('На сегодня',()=>go('today'),'btn ghost')));}finally{if(seq===routeSeq)root.removeAttribute('aria-busy');}}
+ try{if(ctx.workspace?.mode==='partner'){if(routeName==='more'){put(page,intro('Мой кабинет'),stack(cardLink('Моя команда','Обычная Studio для ваших сотрудников','tasks','users'),cardLink('Данные кабинета','Каталог и пароль','help','sliders'),cardLink('Оформление','Четыре привычные темы','settings','sliders'),button('Выйти',logout,'btn ghost')));}else if(routeName==='settings')await settings(page,me);else await renderPartner(page,({today:'home',tasks:'team',help:'settings'})[routeName]||routeName,{mobile:true,go});}else if(routeName==='handoffs')await renderHandoffs(page,{mobile:true});else if(routeName==='partnerAdmin')await renderPartnerAdmin(page);else if(routeName==='partnerRates'){const panel=h('section',{});page.append(panel);await renderPartnerCommission(panel);}else if(routeName==='clients'&&id)await client(page,me,id);else await ({today,clients,tasks,ai,more,balance,cases,templates,feedback,settings,help})[routeName](page,me);if(!live(stamp,me.id)||seq!==routeSeq)return;if(!['today','clients','tasks','ai','more'].includes(routeName))page.prepend(button('Назад в меню',()=>go('more'),'btn ghost m-back'));put(root,...page.childNodes);currentHash=location.hash||'#today';dirtyCheck=page._dirtyCheck||(()=>false);activateBriefs(root);root.classList.add('m-enter');window.scrollTo({top:0,behavior:'instant'});root.focus({preventScroll:true});document.title=`${names[routeName]} · Neelux Studio`;}catch(e){if(!live(stamp,me.id)||seq!==routeSeq)return;if(e.code==='auth')return login();put(root,intro(names[routeName]),card(h('h2',{},'Не удалось открыть раздел'),h('p',{class:'m-error'},e.message),note('Данные сохранены. Проверьте интернет и попробуйте ещё раз.'),button('Повторить',route,'btn primary'),button('На сегодня',()=>go('today'),'btn ghost')));}finally{if(seq===routeSeq)root.removeAttribute('aria-busy');}}
 async function today(page,me){
  const [stats,taskRows,reminders]=await data.overview(me);
  put(page,intro(`Здравствуйте, ${(me.display_name||me.username).split(' ')[0]}`,'Всё важное для рабочего дня — на одном экране.',new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',weekday:'long'})),stack(
@@ -118,6 +135,7 @@ async function today(page,me){
    cardLink('Связаться с клиентами',reminders.length?`Есть напоминания: ${reminders.length}. Откройте карточку и продолжите разговор.`:'Откройте базу: Neelux AI подскажет, что предложить.','clients','users'),
    cardLink('Проверить задачи',taskRows.length?`Активных в подборке: ${taskRows.length}`:'Новых поручений нет. Можно добавить свою задачу.','tasks','task'),
    cardLink('Подготовить сообщение','Выберите клиента, задачу и получите текст для проверки.','ai','spark')),
+  !me.onboarded?firstSteps(me):null,
   team?.announcement?card(h('p',{class:'eyebrow'},'От команды'),h('p',{class:'m-notes'},team.announcement)):null,
   h('div',{class:'m-section-title'},h('h2',{},'Пора связаться'),button('Все клиенты',()=>{clientListState.view='due';go('clients');},'btn ghost')),
   reminders.length?stack(reminders.slice(0,3).map(l=>leadCard(l,{brief:false}))):card(note('Просроченных напоминаний нет. Следующую дату можно поставить в карточке клиента.')),
@@ -125,6 +143,16 @@ async function today(page,me){
   taskRows.length?stack(taskRows.slice(0,3).map(t=>taskCard(t,me))):card(note('Активных задач нет.')),
   h('div',{class:'m-grid'},h('article',{class:'card m-stat'},h('small',{},'Доступно к выводу'),h('b',{},money(data.balanceOf(stats))),h('small',{},'Ваш реальный баланс')),h('article',{class:'card m-stat'},h('small',{},'За месяц'),h('b',{},money(stats.earned_month)),h('small',{},'Начисления Studio'))),
   cardLink('Баланс и выплаты','Посмотреть начисления и запросы выплат','balance','wallet')));
+}
+function firstSteps(me){
+ const exercise=h('details',{},h('summary',{},'Потренироваться на примере'),
+  note('Салон принимает заявки в мессенджере. Спросите, как он записывает клиентов и сколько заявок теряется.'),
+  note('Если с записью всё удобно, не предлагайте её замену. Если теряются заявки, предложите автоматизацию и уточните, кому показать пример.'));
+ return card(h('h2',{},'Первый день в Studio'),
+  h('ol',{},h('li',{},'Откройте карточку клиента и посмотрите разбор Neelux AI.'),
+   h('li',{},'Уточните задачу клиента и запишите итог разговора.'),
+   h('li',{},'Выберите нужные услуги и передайте заинтересованного клиента.')),exercise,
+  button('Понятно, начинаю',async()=>{await data.write(me,`profiles?id=eq.${data.uuid(me.id)}`,'PATCH',{onboarded:true});me.onboarded=true;await route();},'btn ghost'));
 }
 function leadCard(l,{brief=true}={}){
  const open=button('',()=>go('clients/'+l.id),'m-lead-open');open.append(row(h('div',{},h('strong',{},l.name),h('small',{},[l.niche,l.city].filter(Boolean).join(' · '))),ico('chev')),
@@ -161,18 +189,31 @@ async function client(page,me,id){
  const notes=h('textarea',{rows:5,value:l.notes||'',placeholder:'Что обсудили, что важно клиенту, какой следующий шаг…'}),reminder=h('input',{type:'datetime-local',value:dateLocal(l.remind_at)}),saveState=h('p',{class:'m-subtle',role:'status'});
  const values=()=>JSON.stringify([stage.value,notes.value,reminder.value]);let baseline=values();page._dirtyCheck=()=>values()!==baseline;
  const changed=()=>{saveState.textContent=page._dirtyCheck()?'Есть несохранённые изменения':'Все изменения сохранены';saveState.classList.toggle('m-unsaved',page._dirtyCheck());};for(const input of [stage,notes,reminder]){input.addEventListener('input',changed);input.addEventListener('change',changed);}
- const save=async()=>{await data.saveLead(me,l,{stage:stage.value,notes:notes.value,remind_at:reminder.value});if(!live(stamp,me.id))return;baseline=values();dirtyCheck=()=>false;toast('Изменения сохранены');await route();};
+ const save=async()=>{const saved=values();const updated=await data.saveLead(me,l,{stage:stage.value,notes:notes.value,remind_at:reminder.value});if(!live(stamp,me.id))return;l.updated_at=updated.updated_at;baseline=saved;toast('Изменения сохранены');if(!page._dirtyCheck()){dirtyCheck=()=>false;await route();}else changed();};
  const contacts=h('div',{class:'m-contact-grid'});for(const p of (l.phones||[]).slice(0,2)){const k=phoneKey(p);if(k)contacts.append(h('a',{class:'btn',href:'tel:+'+k},ico('phone'),'Позвонить'),h('a',{class:'btn',href:'https://wa.me/'+k,target:'_blank',rel:'noopener noreferrer'},'WhatsApp'));}
  for(const url of (l.socials||[]).slice(0,5)){const a=link(url,/t\.me/.test(url)?'Telegram':/vk\./.test(url)?'ВКонтакте':'Другой контакт');a.classList.add('btn');contacts.append(a);}
  if(l.website){const a=link(l.website,'Открыть сайт');a.classList.add('btn');contacts.append(a);}
  const write=brief=>{aiLead={...l,_brief:brief?{service:brief.service,angle:brief.angle,question:brief.question}:null};go('ai');};
  const quick=h('div',{class:'m-reminder-quick'},[[1,'Завтра'],[3,'Через 3 дня'],[0,'Убрать']].map(([days,title])=>button(title,()=>{if(!days)reminder.value='';else{const d=new Date();d.setDate(d.getDate()+days);d.setHours(10,0,0,0);reminder.value=dateLocal(d);}changed();},'btn ghost')));
+ const callOutcome=(title,nextStage,days)=>button(title,()=>{
+  if(!activeLead({stage:stage.value}))return;
+  const previous=notes.value.trimEnd();
+  const log=`${new Date().toLocaleDateString('ru-RU')} · ${title}`;
+  if(previous.length+log.length+1>15000){toast('Сократите заметку, чтобы добавить итог звонка');return;}
+  if(nextStage)stage.value=nextStage;
+  const next=new Date();next.setDate(next.getDate()+days);next.setHours(10,0,0,0);
+  reminder.value=days?(reminder.value&&new Date(reminder.value)>new Date()?reminder.value:dateLocal(next)):'';
+  if(!previous.endsWith(log))notes.value=[previous,log].filter(Boolean).join('\n');
+  changed();
+ },'btn');
  const history=stack(),trail=h('details',{},h('summary',{},'История действий'),history);let loaded=false;trail.ontoggle=async()=>{if(!trail.open||loaded)return;put(history,note('Загружаю историю…'));try{const rows=await cloud.select('activity',`user_id=eq.${data.uuid(me.id)}&meta->>lead=eq.${data.uuid(id)}&select=kind,meta,created_at&order=created_at.desc&limit=40`);if(!live(stamp,me.id))return;put(history,...(rows.length?rows.map(r=>h('div',{},h('b',{},({touch:'Контакт с клиентом',lead_update:'Карточка обновлена',stage:'Этап изменён',deal:'Клиент передан'}[r.kind]||'Действие')),note(fmt(r.created_at)))):[note('Записей пока нет.')]));loaded=true;}catch(e){put(history,note(e.message));}};
  put(page,button('Назад к клиентам',()=>go('clients'),'btn ghost m-back'),intro(l.name,[l.niche,l.city].filter(Boolean).join(' · ')),stack(
   card(h('p',{class:'eyebrow'},'1 · Связаться'),contacts.childNodes.length?contacts:note('Контакты пока не указаны.'),l.address?note(l.address):null),
   card(h('h2',{},'Клиент готов к следующему шагу?'),note('Передайте сразу несколько направлений: сайт, продвижение, автоматизация или мерч.'),button('Передать клиента',()=>openHandoff(l,{mobile:true}),'btn primary m-primary-block')),
   card(h('p',{class:'eyebrow'},'2 · Понять задачу'),mobileBrief(l,{onWrite:write})),
-  card(h('p',{class:'eyebrow'},'3 · Зафиксировать следующий шаг'),h('div',{class:'m-detail'},label('Этап',stage),label('Заметки и договорённости',notes),label('Напомнить',reminder),quick,note('Выберите дату и нажмите «Сохранить изменения». Напоминание появится на экране «Сегодня».'),h('div',{class:'m-save-area'},saveState,button('Сохранить изменения',save,'btn primary m-primary-block')))),card(trail)));
+  card(h('p',{class:'eyebrow'},'3 · Зафиксировать следующий шаг'),h('div',{class:'m-detail'},
+   activeLead(l)?h('section',{},h('h2',{},'Как прошёл звонок?'),h('div',{class:'m-reminder-quick'},callOutcome('Не ответил',null,1),callOutcome('Перезвонить',null,1),callOutcome('Заинтересован','replied',1),callOutcome('Отказ','lost',0))):null,
+   label('Этап',stage),label('Заметки и договорённости',notes),label('Напомнить',reminder),quick,note('Проверьте этап и дату, затем нажмите «Сохранить изменения». Напоминание появится в разделе «Сегодня».'),h('div',{class:'m-save-area'},saveState,button('Сохранить изменения',save,'btn primary m-primary-block')))),card(trail)));
 }
 
 function taskCard(t,me){const overdue=t.status==='open'&&t.due_at&&new Date(t.due_at)<Date.now();return card(h('strong',{},t.title),t.body?h('p',{class:'m-notes'},t.body):null,h('p',{class:'m-task-status'+(overdue?' overdue':'')},t.due_at?`${overdue?'Просрочено · ':''}${fmt(t.due_at)}`:'Без срока'),h('div',{class:'m-task-actions'},button(t.status==='open'?'Выполнить задачу':'Вернуть в работу',async()=>{if(!await confirmBox(t.status==='open'?'Задача выполнена?':'Вернуть задачу?',t.title,t.status==='open'?'Да, выполнена':'Вернуть'))return;await data.taskStatus(me,t);toast('Статус сохранён');await route();},'btn'+(t.status==='open'?' primary':''))));}
@@ -184,7 +225,7 @@ async function tasks(page,me){
 }
 
 async function balance(page,me){
- const [stats,earnings,payouts]=await data.moneyData(me),available=data.balanceOf(stats);
+ const [[stats,earnings,payouts],commission]=await Promise.all([data.moneyData(me),cloud.rpc('worker_commission').catch(()=>null)]),available=data.balanceOf(stats);
  const request=button('Запросить выплату',async()=>{
   const r=await form({title:'Запрос выплаты',text:`Доступно ${money(available)}. Минимум ${money(team?.min_payout||500)}.`,submit:'Отправить запрос',fields:[{name:'amount',label:'Сумма, ₽',type:'number',min:team?.min_payout||500,value:Math.floor(available),required:true},{name:'details',label:'Телефон СБП или карта и банк',required:true}],onSubmit:v=>data.requestPayout(me,team||{},v)});
   if(r){toast('Запрос сохранён');await route();}
@@ -194,7 +235,7 @@ async function balance(page,me){
  const earned=earnings.map(e=>h('article',{},row(h('div',{},h('b',{},e.note||kind[e.kind]||'Начисление'),h('small',{class:'m-date'},fmt(e.created_at))),h('strong',{class:Number(e.amount)>0?'m-positive':'m-negative'},money(e.amount)))));
  const paid=payouts.map(p=>h('article',{},row(h('strong',{},money(p.amount)),h('span',{class:'m-chip'},({pending:'Ожидает',paid:'Выплачено',rejected:'Отклонено'}[p.status]||p.status))),note(fmt(p.created_at)),p.admin_comment?h('p',{},p.admin_comment):null));
  put(page,intro('Мой баланс','Начисления и выплаты из действующей Studio.'),stack(
-  h('article',{class:'card m-stat m-money'},h('small',{},'Доступно к выводу'),h('b',{},money(available)),note(`В обработке: ${money(stats.pending_payout)} · За месяц: ${money(stats.earned_month)}`)),request,note(request.disabled?`Запрос станет доступен от ${money(team?.min_payout||500)}. Уже ожидающие суммы учитываются отдельно.`:'После отправки руководитель увидит ваш запрос. Его состояние появится ниже.'),
+  h('article',{class:'card m-stat m-money'},h('small',{},'Доступно к выводу'),h('b',{},money(available)),note(`В обработке: ${money(stats.pending_payout)} · За месяц: ${money(stats.earned_month)}`),commission?.rate!=null?note(`Ваша ставка за сделку — ${Number(commission.rate).toLocaleString('ru-RU')}%.`):null),request,note(request.disabled?`Запрос станет доступен от ${money(team?.min_payout||500)}. Уже ожидающие суммы учитываются отдельно.`:'После отправки руководитель увидит ваш запрос. Его состояние появится ниже.'),
   card(h('h2',{},'Последние начисления'),earned.length?h('div',{class:'m-list'},earned):empty('Начислений пока нет.')),
   card(h('h2',{},'Запросы выплат'),paid.length?h('div',{class:'m-list'},paid):empty('Запросов пока нет.'))
  ));
@@ -243,6 +284,7 @@ async function more(page,me){
   h('h2',{class:'m-menu-group'},'Для работы с клиентами'),
   cardLink('Передачи клиентов','Несколько услуг, получатели и состояния заявок','handoffs','send'),
   me.role==='admin'?cardLink('Кабинет Влада','Личное приглашение и каталог партнёра','partnerAdmin','users'):null,
+  me.role==='admin'?cardLink('Партнёры','Ставки и коды приглашения','partnerRates','users'):null,
   cardLink('Кейсы студии','Найдите пример по сфере клиента и скопируйте ссылку','cases','folder'),
   cardLink('Шаблоны сообщений','Выберите готовый текст и адаптируйте под разговор','templates','template'),
   h('h2',{class:'m-menu-group'},'Моя работа и деньги'),
