@@ -4,6 +4,12 @@ import {button, copy, ctx, form, h, put, toast} from './shared--ui.js';
 const formatRate = rate => `${Number(rate).toLocaleString('ru-RU')}%`;
 export const teamInviteLink = code => `https://neelux.space/studio/#register/${encodeURIComponent(code)}`;
 const botInviteLink = code => `https://t.me/workneelux_bot?start=invite_${encodeURIComponent(code)}`;
+export const friendInviteLink = botInviteLink;
+export function friendInviteText(code, rate) {
+ const terms=rate==null?'Условия по ссылке.':`Ставка по моему коду — ${formatRate(rate)} с подтверждённой сделки.`;
+ return `Привет! В Neelux Studio ищем людей, которым интересно общаться с бизнесом и находить клиентов. Даём обучение, скрипты и подсказки для звонков. ${terms}\n\nПодать заявку с телефона: ${botInviteLink(code)}`;
+}
+export const telegramShareLink = (url,text='') => `https://t.me/share/url?${new URLSearchParams({url,text})}`;
 
 export async function renderPartnerCodes(container, person, {admin=false}={}) {
  const actor=ctx.me?.id;

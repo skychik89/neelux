@@ -1,5 +1,5 @@
 {
-  "version": "af75eb384011cadc",
+  "version": "b5c30df6940a281b",
   "assets": [
     "browser-bridge.js",
     "client-brief.js",
@@ -19,6 +19,7 @@
     "shared--appearance.js",
     "shared--beta-glass.css",
     "shared--brief-queue.js",
+    "shared--call-guide.js",
     "shared--case-assets--ava.jpg",
     "shared--case-assets--bjorn.jpg",
     "shared--case-assets--brooklands.jpg",

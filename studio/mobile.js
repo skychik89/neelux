@@ -1,10 +1,11 @@
 import {renderPartner,renderPartnerAdmin} from './shared--partner-workspace.js';
-import {renderPartnerCommission} from './shared--partner-commission.js';
+import {renderPartnerCommission,friendInviteLink,friendInviteText,telegramShareLink} from './shared--partner-commission.js';
+import {CALL_GUIDE} from './shared--call-guide.js';
 import {renderHandoffs,openHandoff} from './shared--handoff.js';
 import * as cloud from './shared--cloud.js';
 import * as data from './data.js';
-import {h,put,button,form,confirmBox,toast,ctx,fmt,link} from './shared--ui.js';
-import {STAGES,money,phoneKey} from './shared--core.js';
+import {h,put,button,form,confirmBox,toast,ctx,fmt,link,copy} from './shared--ui.js';
+import {STAGES,money,phoneKey,fillTemplate} from './shared--core.js';
 import {factsOf,finalize,studioOf} from './shared--adapt.js';
 import {approvedCases} from './shared--knowledge-core.js';
 import {CASES,SECTORS} from './shared--case-catalog.js';
@@ -18,7 +19,7 @@ let submittedTeamInvite=false;
 let epoch=0,routeSeq=0,team=null,installPrompt=null,registration=null,aiLead=null,searchTimer=null,updating=false;
 let dirtyCheck=()=>false,currentHash='#today',navigationPrompt=null,activeWriter=null,writerDraft=null;
 const clientListState={term:'',stage:'',view:'all',sort:'recent'};
-const names={handoffs:'Передачи клиентов',partnerAdmin:'Кабинет Влада',partnerRates:'Партнёры',today:'Сегодня',clients:'Клиенты',tasks:'Задачи',ai:'Neelux AI',more:'Ещё',balance:'Баланс',cases:'Кейсы',templates:'Шаблоны',feedback:'Обратная связь',settings:'Оформление',help:'Установка и помощь'};
+const names={handoffs:'Передачи клиентов',partnerAdmin:'Кабинет Влада',partnerRates:'Партнёры',today:'Сегодня',clients:'Клиенты',tasks:'Задачи',ai:'Neelux AI',more:'Ещё',balance:'Баланс',cases:'Кейсы',templates:'Шаблоны',feedback:'Обратная связь',settings:'Оформление',help:'Установка и помощь',invite:'Пригласить друга',callGuide:'Скрипт звонка'};
 const iconName={handoffs:'send',today:'home',clients:'users',tasks:'task',ai:'spark',more:'sliders'};
 const ico=n=>{const e=document.createElementNS('http://www.w3.org/2000/svg','svg');e.setAttribute('class','ic');e.setAttribute('aria-hidden','true');const u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#i-'+n);e.append(u);return e;};
 const stack=(...children)=>h('div',{class:'m-stack'},children);
@@ -127,14 +128,13 @@ async function boot(){if(pendingInvite&&!inviteCompleting)return inviteRegister(
  }catch(e){if(stamp!==epoch)return;if(e.code==='auth')return login();put(root,card(h('h1',{},'Не удалось подключиться'),h('p',{class:'m-error'},e.message),note('Вход сохранён. Данные не удалялись.'),button('Повторить',boot,'btn primary'),button('Выйти из этого аккаунта',logout,'btn ghost')));}}
 async function logout(){if(!await confirmBox('Выйти из Studio?','Данные в базе останутся. Несохранённые изменения и черновик AI на телефоне будут закрыты. Для повторного входа понадобятся логин и пароль.','Выйти'))return;submittedTeamInvite=false;reset();await cloud.signOut();await login();}
 async function route({force=false}={}){if(!ctx.me)return;const target=location.hash||'#today';if(dirtyCheck()&&(force||target!==currentHash)){if(!await discardChanges()){history.replaceState(null,'',currentHash);return;}}activeWriter?.abort();activeWriter=null;dirtyCheck=()=>false;const me=ctx.me,stamp=epoch,seq=++routeSeq;const raw=location.hash.slice(1)||'today',[name,id]=raw.split('/');const routeName=Object.hasOwn(names,name)?name:'today';renderNav(routeName);root.classList.remove('m-enter');root.setAttribute('aria-busy','true');put(root,h('div',{class:'m-skeleton','aria-label':'Загрузка'}),note('Обновляю данные…'));const page=h('div',{});
- try{if(ctx.workspace?.mode==='partner'){if(routeName==='more'){put(page,intro('Мой кабинет'),stack(cardLink('Моя команда','Обычная Studio для ваших сотрудников','tasks','users'),cardLink('Данные кабинета','Каталог и пароль','help','sliders'),cardLink('Оформление','Четыре привычные темы','settings','sliders'),button('Выйти',logout,'btn ghost')));}else if(routeName==='settings')await settings(page,me);else await renderPartner(page,({today:'home',tasks:'team',help:'settings'})[routeName]||routeName,{mobile:true,go});}else if(routeName==='handoffs')await renderHandoffs(page,{mobile:true});else if(routeName==='partnerAdmin')await renderPartnerAdmin(page);else if(routeName==='partnerRates'){const panel=h('section',{});page.append(panel);await renderPartnerCommission(panel);}else if(routeName==='clients'&&id)await client(page,me,id);else await ({today,clients,tasks,ai,more,balance,cases,templates,feedback,settings,help})[routeName](page,me);if(!live(stamp,me.id)||seq!==routeSeq)return;if(!['today','clients','tasks','ai','more'].includes(routeName))page.prepend(button('Назад в меню',()=>go('more'),'btn ghost m-back'));put(root,...page.childNodes);currentHash=location.hash||'#today';dirtyCheck=page._dirtyCheck||(()=>false);activateBriefs(root);root.classList.add('m-enter');window.scrollTo({top:0,behavior:'instant'});root.focus({preventScroll:true});document.title=`${names[routeName]} · Neelux Studio`;}catch(e){if(!live(stamp,me.id)||seq!==routeSeq)return;if(e.code==='auth')return login();put(root,intro(names[routeName]),card(h('h2',{},'Не удалось открыть раздел'),h('p',{class:'m-error'},e.message),note('Данные сохранены. Проверьте интернет и попробуйте ещё раз.'),button('Повторить',route,'btn primary'),button('На сегодня',()=>go('today'),'btn ghost')));}finally{if(seq===routeSeq)root.removeAttribute('aria-busy');}}
+ try{if(ctx.workspace?.mode==='partner'){if(routeName==='more'){put(page,intro('Мой кабинет'),stack(cardLink('Моя команда','Обычная Studio для ваших сотрудников','tasks','users'),cardLink('Данные кабинета','Каталог и пароль','help','sliders'),cardLink('Оформление','Четыре привычные темы','settings','sliders'),button('Выйти',logout,'btn ghost')));}else if(routeName==='settings')await settings(page,me);else await renderPartner(page,({today:'home',tasks:'team',help:'settings'})[routeName]||routeName,{mobile:true,go});}else if(routeName==='handoffs')await renderHandoffs(page,{mobile:true});else if(routeName==='partnerAdmin')await renderPartnerAdmin(page);else if(routeName==='partnerRates'){const panel=h('section',{});page.append(panel);await renderPartnerCommission(panel);}else if(routeName==='clients'&&id)await client(page,me,id);else await ({today,clients,tasks,ai,more,balance,cases,templates,feedback,settings,help,invite,callGuide})[routeName](page,me);if(!live(stamp,me.id)||seq!==routeSeq)return;if(!['today','clients','tasks','ai','more'].includes(routeName))page.prepend(button('Назад в меню',()=>go('more'),'btn ghost m-back'));put(root,...page.childNodes);currentHash=location.hash||'#today';dirtyCheck=page._dirtyCheck||(()=>false);activateBriefs(root);root.classList.add('m-enter');window.scrollTo({top:0,behavior:'instant'});root.focus({preventScroll:true});document.title=`${names[routeName]} · Neelux Studio`;}catch(e){if(!live(stamp,me.id)||seq!==routeSeq)return;if(e.code==='auth')return login();put(root,intro(names[routeName]),card(h('h2',{},'Не удалось открыть раздел'),h('p',{class:'m-error'},e.message),note('Данные сохранены. Проверьте интернет и попробуйте ещё раз.'),button('Повторить',route,'btn primary'),button('На сегодня',()=>go('today'),'btn ghost')));}finally{if(seq===routeSeq)root.removeAttribute('aria-busy');}}
 async function today(page,me){
  const [stats,taskRows,reminders]=await data.overview(me);
  put(page,intro(`Здравствуйте, ${(me.display_name||me.username).split(' ')[0]}`,'Всё важное для рабочего дня — на одном экране.',new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',weekday:'long'})),stack(
-  card(h('h2',{},'С чего начать'),note('Выберите следующий шаг. Изменения сразу будут видны и на компьютере.'),
-   cardLink('Связаться с клиентами',reminders.length?`Есть напоминания: ${reminders.length}. Откройте карточку и продолжите разговор.`:'Откройте базу: Neelux AI подскажет, что предложить.','clients','users'),
-   cardLink('Проверить задачи',taskRows.length?`Активных в подборке: ${taskRows.length}`:'Новых поручений нет. Можно добавить свою задачу.','tasks','task'),
-   cardLink('Подготовить сообщение','Выберите клиента, задачу и получите текст для проверки.','ai','spark')),
+  card(h('h2',{},'Быстрые действия'),button('Передать клиента',()=>openHandoff(null,{mobile:true}),'btn primary m-primary-block'),
+   cardLink('Кому перезвонить',reminders.length?`В подборке: ${reminders.length}`:'Проверить напоминания','clients','phone'),
+   cardLink('Пригласить друга','Поделиться ссылкой на регистрацию','invite','users')),
   !me.onboarded?firstSteps(me):null,
   team?.announcement?card(h('p',{class:'eyebrow'},'От команды'),h('p',{class:'m-notes'},team.announcement)):null,
   h('div',{class:'m-section-title'},h('h2',{},'Пора связаться'),button('Все клиенты',()=>{clientListState.view='due';go('clients');},'btn ghost')),
@@ -153,6 +153,36 @@ function firstSteps(me){
    h('li',{},'Уточните задачу клиента и запишите итог разговора.'),
    h('li',{},'Выберите нужные услуги и передайте заинтересованного клиента.')),exercise,
   button('Понятно, начинаю',async()=>{await data.write(me,`profiles?id=eq.${data.uuid(me.id)}`,'PATCH',{onboarded:true});me.onboarded=true;await route();},'btn ghost'));
+}
+function guide(me,lead,onOutcome){
+ const script=team?.call_script;
+ const selected=script?.nodes?.start&&Object.values(script.nodes).every(n=>n.say&&Array.isArray(n.options))?script:CALL_GUIDE;
+ const path=['start'],body=h('div',{});
+ const outcomes={end_win:['Клиент согласен','call',0],end_callback:['Перезвонить',null,1],end_followup:['Прислать пример',null,2],end_lost:['Отказ','lost',0],end_stop:['Не связываться','lost',0]};
+ const vars={name:lead?.name||'',niche:lead?.niche||'',city:lead?.city||'',me:(me.display_name||me.username).split(' ')[0]};
+ function draw(){
+  const key=path.at(-1),node=selected.nodes[key],outcome=outcomes[key];
+  if(outcome){put(body,h('h3',{},outcome[0]),onOutcome?button('Записать в карточку',()=>onOutcome(...outcome),'btn primary'):note('Откройте клиента в Studio, чтобы сохранить реальный звонок.'),button('Начать заново',()=>{path.splice(1);draw();},'btn ghost'));return;}
+  put(body,h('h3',{},node.title||'Что сказать'),h('p',{},fillTemplate(node.say,vars)),node.tip?note(node.tip):null,
+   h('div',{class:'m-reminder-quick'},node.options.filter(([,id])=>selected.nodes[id]||outcomes[id]).map(([title,id])=>button(title,()=>{path.push(id);draw();},'btn'))),
+   path.length>1?button('На шаг назад',()=>{path.pop();draw();},'btn ghost'):null);
+ }
+ draw();
+ return card(body,h('details',{},h('summary',{},'Ответы на возражения'),h('div',{class:'m-reminder-quick'},(selected.objections||[]).filter(([,id])=>selected.nodes[id]).map(([title,id])=>button(title,()=>{path.push(id);draw();},'btn')))));
+}
+function callGuide(page,me){put(page,intro('Скрипт звонка','Выберите ответ клиента, чтобы увидеть следующую реплику.'),guide(me));}
+async function invite(page,me){
+ const [people,earnings,commission]=await Promise.all([
+  cloud.select('profiles',`invited_by=eq.${data.uuid(me.id)}&select=status`),
+  cloud.select('earnings',`user_id=eq.${data.uuid(me.id)}&kind=eq.referral&select=amount`),
+  cloud.rpc('worker_commission').catch(()=>null)
+ ]);
+ const url=me.invite_code?friendInviteLink(me.invite_code):null;
+ put(page,intro('Пригласить друга','Друг откроет ссылку и подаст заявку с телефона.'),stack(card(
+  team?.referral_bonus>0?note(`${money(team.referral_bonus)} за первую подтверждённую сделку приглашённого.`):null,
+  url?h('a',{class:'btn primary m-primary-block',href:telegramShareLink(url,'Приглашаю в команду Neelux Studio'),target:'_blank',rel:'noopener noreferrer'},'Поделиться в Telegram'):note('Код приглашения пока недоступен.'),
+  url?button('Скопировать приглашение',()=>copy(friendInviteText(me.invite_code,commission?.invite_rate),'Приглашение скопировано'),'btn ghost'):null),
+  card(h('h2',{},'Мои приглашения'),note(`В команде: ${people.filter(p=>p.status==='active').length} · На рассмотрении: ${people.filter(p=>p.status==='pending').length}`),note(`Начислено: ${money(earnings.reduce((sum,row)=>sum+Number(row.amount),0))}`))));
 }
 function leadCard(l,{brief=true}={}){
  const open=button('',()=>go('clients/'+l.id),'m-lead-open');open.append(row(h('div',{},h('strong',{},l.name),h('small',{},[l.niche,l.city].filter(Boolean).join(' · '))),ico('chev')),
@@ -195,7 +225,7 @@ async function client(page,me,id){
  if(l.website){const a=link(l.website,'Открыть сайт');a.classList.add('btn');contacts.append(a);}
  const write=brief=>{aiLead={...l,_brief:brief?{service:brief.service,angle:brief.angle,question:brief.question}:null};go('ai');};
  const quick=h('div',{class:'m-reminder-quick'},[[1,'Завтра'],[3,'Через 3 дня'],[0,'Убрать']].map(([days,title])=>button(title,()=>{if(!days)reminder.value='';else{const d=new Date();d.setDate(d.getDate()+days);d.setHours(10,0,0,0);reminder.value=dateLocal(d);}changed();},'btn ghost')));
- const callOutcome=(title,nextStage,days)=>button(title,()=>{
+ const recordOutcome=(title,nextStage,days)=>{
   if(!activeLead({stage:stage.value}))return;
   const previous=notes.value.trimEnd();
   const log=`${new Date().toLocaleDateString('ru-RU')} · ${title}`;
@@ -205,10 +235,12 @@ async function client(page,me,id){
   reminder.value=days?(reminder.value&&new Date(reminder.value)>new Date()?reminder.value:dateLocal(next)):'';
   if(!previous.endsWith(log))notes.value=[previous,log].filter(Boolean).join('\n');
   changed();
- },'btn');
+ };
+ const callOutcome=(title,nextStage,days)=>button(title,()=>recordOutcome(title,nextStage,days),'btn');
  const history=stack(),trail=h('details',{},h('summary',{},'История действий'),history);let loaded=false;trail.ontoggle=async()=>{if(!trail.open||loaded)return;put(history,note('Загружаю историю…'));try{const rows=await cloud.select('activity',`user_id=eq.${data.uuid(me.id)}&meta->>lead=eq.${data.uuid(id)}&select=kind,meta,created_at&order=created_at.desc&limit=40`);if(!live(stamp,me.id))return;put(history,...(rows.length?rows.map(r=>h('div',{},h('b',{},({touch:'Контакт с клиентом',lead_update:'Карточка обновлена',stage:'Этап изменён',deal:'Клиент передан'}[r.kind]||'Действие')),note(fmt(r.created_at)))):[note('Записей пока нет.')]));loaded=true;}catch(e){put(history,note(e.message));}};
  put(page,button('Назад к клиентам',()=>go('clients'),'btn ghost m-back'),intro(l.name,[l.niche,l.city].filter(Boolean).join(' · ')),stack(
   card(h('p',{class:'eyebrow'},'1 · Связаться'),contacts.childNodes.length?contacts:note('Контакты пока не указаны.'),l.address?note(l.address):null),
+  activeLead(l)?h('details',{class:'card'},h('summary',{},'Скрипт звонка'),guide(me,l,(...result)=>{recordOutcome(...result);saveState.scrollIntoView({block:'center'}); })):null,
   card(h('h2',{},'Клиент готов к следующему шагу?'),note('Передайте сразу несколько направлений: сайт, продвижение, автоматизация или мерч.'),button('Передать клиента',()=>openHandoff(l,{mobile:true}),'btn primary m-primary-block')),
   card(h('p',{class:'eyebrow'},'2 · Понять задачу'),mobileBrief(l,{onWrite:write})),
   card(h('p',{class:'eyebrow'},'3 · Зафиксировать следующий шаг'),h('div',{class:'m-detail'},
@@ -283,6 +315,8 @@ async function more(page,me){
  put(page,intro('Моё пространство',me.display_name||me.username),stack(
   h('h2',{class:'m-menu-group'},'Для работы с клиентами'),
   cardLink('Передачи клиентов','Несколько услуг, получатели и состояния заявок','handoffs','send'),
+  cardLink('Скрипт звонка','Готовые реплики и ответы на возражения','callGuide','phone'),
+  cardLink('Пригласить друга','Ссылка и прогресс приглашений','invite','users'),
   me.role==='admin'?cardLink('Кабинет Влада','Личное приглашение и каталог партнёра','partnerAdmin','users'):null,
   me.role==='admin'?cardLink('Партнёры','Ставки и коды приглашения','partnerRates','users'):null,
   cardLink('Кейсы студии','Найдите пример по сфере клиента и скопируйте ссылку','cases','folder'),
