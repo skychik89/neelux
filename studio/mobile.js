@@ -49,7 +49,8 @@ async function login(existing=false){if(pendingInvite&&!existing)return inviteRe
 }
 
 function teamInviteFromHash() {
- return location.hash.match(/^#register(?:\/([a-z0-9_-]{1,48}))?$/i);
+ try { return decodeURIComponent(location.hash).match(/^#register(?:\/([a-zа-яё0-9_-]{1,48}))?$/i); }
+ catch { return null; }
 }
 
 async function openTeamRegistration() {
@@ -71,12 +72,13 @@ async function openTeamRegistration() {
  const checkCode=async code=>{
   const result=await cloud.teamInviteTerms(code);
   if(!result?.valid)throw Error('Код не найден или отключён. Уточните его у пригласившего.');
-  return `Ставка по приглашению — ${Number(result.rate).toLocaleString('ru-RU')}%.`;
+  return result;
  };
  const preview=button('Проверить код',async()=>{
   const code=invite.value.trim().toUpperCase();
   try{
-   const message=code?await checkCode(code):'Введите код из приглашения.';
+   const result=code?await checkCode(code):null;
+   const message=result?`Ставка по приглашению — ${Number(result.rate).toLocaleString('ru-RU')}%.`:'Введите код из приглашения.';
    if(invite.value.trim().toUpperCase()===code)terms.textContent=message;
   }catch(e){if(invite.value.trim().toUpperCase()===code)terms.textContent=e.message;}
  },'btn ghost');
@@ -104,11 +106,11 @@ async function openTeamRegistration() {
   try{
    const code=invite.value.trim().toUpperCase();
    invite.disabled=true;
-   if(code)await checkCode(code);
+   const acceptedInvite=code?await checkCode(code):null;
    await cloud.signUp({username:username.value,password:password.value,displayName:name.value,telegram:telegram.value,invite:code});
    password.value='';
    if(stamp!==epoch)return;
-   submittedTeamInvite=Boolean(code);
+   submittedTeamInvite=Boolean(code)&&acceptedInvite?.source!=='partner_bot';
    history.replaceState(null,'',location.pathname+location.search+'#today');
    await boot();
   }catch(e){if(stamp===epoch)error.textContent=e.message;}
@@ -177,17 +179,20 @@ function guide(me,lead,onOutcome){
 }
 function callGuide(page,me){put(page,intro('Скрипт звонка','Выберите ответ клиента, чтобы увидеть следующую реплику.'),guide(me));}
 async function invite(page,me){
- const [people,earnings,commission]=await Promise.all([
+ const [people,rewards,commission]=await Promise.all([
   cloud.select('profiles',`invited_by=eq.${data.uuid(me.id)}&select=status`),
-  cloud.select('earnings',`user_id=eq.${data.uuid(me.id)}&kind=eq.referral&select=amount`),
+  cloud.rpc('staff_reward_progress').catch(()=>null),
   cloud.rpc('worker_commission').catch(()=>null)
  ]);
  const url=me.invite_code?friendInviteLink(me.invite_code):null;
+ const bonus=rewards?.bonus ?? team?.referral_bonus;
  put(page,intro('Пригласить друга','Друг откроет ссылку и подаст заявку с телефона.'),stack(card(
-  team?.referral_bonus>0?note(`${money(team.referral_bonus)} за первую подтверждённую сделку приглашённого.`):null,
+  bonus>0?note(`${money(bonus)} за первую подтверждённую сделку друга. Для выплаты нужна своя подтверждённая сделка за последние 30 дней.`):null,
+  rewards&&bonus>0?note(rewards.eligible?'Условие по твоей активности выполнено.':'Первый шаг — подтверди свою сделку.'):null,
   url?h('a',{class:'btn primary m-primary-block',href:telegramShareLink(url,'Приглашаю в команду Neelux Studio'),target:'_blank',rel:'noopener noreferrer'},'Поделиться в Telegram'):note('Код приглашения пока недоступен.'),
   url?button('Скопировать приглашение',()=>copy(friendInviteText(me.invite_code,commission?.invite_rate),'Приглашение скопировано'),'btn ghost'):null),
-  card(h('h2',{},'Мои приглашения'),note(`В команде: ${people.filter(p=>p.status==='active').length} · На рассмотрении: ${people.filter(p=>p.status==='pending').length}`),note(`Начислено: ${money(earnings.reduce((sum,row)=>sum+Number(row.amount),0))}`))));
+  card(h('h2',{},'Мои приглашения'),note(`В команде: ${people.filter(p=>p.status==='active').length} · На рассмотрении: ${people.filter(p=>p.status==='pending').length}`),
+   rewards?note(`Подтверждённые бонусы: ${money(rewards.earned)} · В ожидании: ${rewards.waiting}`):null)));
 }
 function leadCard(l,{brief=true}={}){
  const open=button('',()=>go('clients/'+l.id),'m-lead-open');open.append(row(h('div',{},h('strong',{},l.name),h('small',{},[l.niche,l.city].filter(Boolean).join(' · '))),ico('chev')),
