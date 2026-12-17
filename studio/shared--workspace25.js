@@ -1,5 +1,7 @@
 import {h,put,icon,ctx,toast,fmt,initials} from './shared--ui.js';
 import * as cloud from './shared--cloud.js';
+import {move25} from './shared--motion25.js';
+export {move25,nav25Motion,navKey25} from './shared--motion25.js';
 const doc=document.documentElement;
 const key=()=> 'studio.layout25.'+ctx.me?.id;
 const saved=(k)=>{try{return localStorage.getItem(k)}catch{return null}};
@@ -24,9 +26,10 @@ export function tabs25(items,active,go){
  return h('div',{class:'x-tabs'},items.map(([id,name])=>h('button',{type:'button','aria-pressed':String(id===active),onclick:()=>go(id)},name)));
 }
 export function panels25(items){
+ let last=-1;
  const panels=items.filter(Boolean),bar=tabs25(panels,panels[0][0],select);
  function select(id){
-  panels.forEach(([key,,body,run],i)=>{body.hidden=id!==key;bar.children[i].setAttribute('aria-pressed',String(!body.hidden));if(!body.hidden)run?.()});
+  panels.forEach(([key,,body,run],i)=>{body.hidden=id!==key;bar.children[i].setAttribute('aria-pressed',String(!body.hidden));if(!body.hidden){run?.();if(last>=0&&last!==i)move25(body,'pane',i>last?1:-1);last=i}});
  }
  select(panels[0][0]);
  return [bar,...panels.map(p=>p[2])];
@@ -115,6 +118,7 @@ export function home25(rows,{me,go,open,task,refresh,stats={},start,notice,extra
  const kicker=h('div',{class:'x-kicker'},date[0].toUpperCase()+date.slice(1));
  const heroBody=h('div',{class:'x-copy'});
  const art=jewel25();
+ let lastFilter;
  const steps=summary25(rows,rank=>{filter=filter===rank?'all':rank;limit=8;draw()});
  function draw(){
   const view=rows.filter(v=>filter==='all'||(typeof filter==='number'?v.rank===filter:filter==='tasks'?v.t:v.l));
@@ -128,6 +132,8 @@ export function home25(rows,{me,go,open,task,refresh,stats={},start,notice,extra
     h('div',{class:'p-upnext'},h('div',{class:'x-next'},h('span',{},title),h('strong',{},next?.title||'Можно выбрать нового клиента')),
     h('div',{class:'x-actions'},action(next?'Начать':'К клиентам',()=>run(next),'chev','x-lime'),start)));
   put(list,...view.slice(0,limit).map(r=>queueItem25(r,run)),view.length>limit?action('Показать ещё',()=>{limit+=12;draw()}):null,!view.length?h('p',{class:'x-empty'},'Всё готово. Задачи на другие дни доступны в общем списке.'):null);
+  if(lastFilter!==undefined&&lastFilter!==filter){move25(list,'queue');move25(heroBody.querySelector('.p-upnext'),'queue')}
+  lastFilter=filter;
  }
  const filters=tabs25([['all','Все'],['leads','Клиенты'],['tasks','Задачи']],filter,id=>{filter=id;limit=8;draw()});
  header.append(heroBody,doc.dataset.studio==='paper'?art25():art);

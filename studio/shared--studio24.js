@@ -1,3 +1,4 @@
+import {move25} from './shared--motion25.js';
 import {openHandoff as quickHandoff25} from './shared--handoff.js';
 import {h,button,put,form,copy,toast,ctx,confirmBox} from './shared--ui.js';
 import * as cloud from './shared--cloud.js';
@@ -80,7 +81,7 @@ export function offers(root){
  const list=h('div',{class:'nx-grid'}),info=sub('');
  const modern=Boolean(document.documentElement.dataset.studio),chips=h('div',{class:'p-prices'});
  if(modern){category.hidden=true;for(const opt of category.options){
-  chips.append(h('button',{type:'button',dataset:{cat:opt.value},onclick:()=>{category.value=opt.value;draw()}},opt.textContent));
+  chips.append(h('button',{type:'button',dataset:{cat:opt.value},onclick:()=>{if(category.value===opt.value)return;category.value=opt.value;draw();move25(list,'queue')}},opt.textContent));
  }}
  function draw(){
   if(modern)for(const b of chips.children)b.setAttribute('aria-pressed',String(b.dataset.cat===category.value));
