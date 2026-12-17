@@ -1,5 +1,5 @@
 {
-  "version": "6b96326c6f42f3d4",
+  "version": "26b34cffec995232",
   "assets": [
     "browser-bridge.js",
     "client-brief.js",
@@ -33,6 +33,7 @@
     "shared--cloud.js",
     "shared--config.js",
     "shared--core.js",
+    "shared--entry25.js",
     "shared--handoff-core.js",
     "shared--handoff.js",
     "shared--knowledge-core.js",
