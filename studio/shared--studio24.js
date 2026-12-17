@@ -1,3 +1,4 @@
+import {openHandoff as quickHandoff25} from './shared--handoff.js';
 import {h,button,put,form,copy,toast,ctx,confirmBox} from './shared--ui.js';
 import * as cloud from './shared--cloud.js';
 import {catalog,findServices,price,quote,question,amount} from './shared--offers24.js';
@@ -77,13 +78,19 @@ export async function hiring(root){
 export function offers(root){
  const q=field('Например, бот для записи или ведение карт',{type:'search'}),category=select('Направление',{'':'Все направления',web:'Сайты и дизайн',bots:'Боты',ai:'ИИ',promo:'Продвижение',pack:'Пакеты'});
  const list=h('div',{class:'nx-grid'}),info=sub('');
+ const modern=Boolean(document.documentElement.dataset.studio),chips=h('div',{class:'p-prices'});
+ if(modern){category.hidden=true;for(const opt of category.options){
+  chips.append(h('button',{type:'button',dataset:{cat:opt.value},onclick:()=>{category.value=opt.value;draw()}},opt.textContent));
+ }}
  function draw(){
+  if(modern)for(const b of chips.children)b.setAttribute('aria-pressed',String(b.dataset.cat===category.value));
   const items=findServices(q.value).filter(p=>!category.value||p.cat===category.value);
   info.textContent=items.length?'Найдено · '+items.length:'Точного совпадения нет. Уточните задачу и передайте на индивидуальный расчёт.';
   put(list,items.map(p=>box(row(tag(p.grp||'Пакет'),h('strong',{},price(p))),h('h3',{},p.name),sub(p.d),p.cx?sub('Итог после уточнения объёма'):null,details('Состав и вопрос клиенту',h('ul',{},(p.inc||[]).map(t=>h('li',{},t))),p.gift&&sub(p.gift),sub(question(p))),action('Копировать предложение',()=>saveText(quote(p))))));
+  if(modern)items.forEach((v,i)=>{list.children[i].dataset.cat=v.cat});
  }
  q.oninput=category.onchange=draw;draw();
- put(root,panel(heading('Neelux AI','Услуги и цены','Прайс neelux.space · 12 декабря 2026. Суммы «от» зависят от объёма. Рекламный бюджет оплачивается отдельно.'),row(q,category),info,list));
+ put(root,panel(heading('Neelux AI','Услуги и цены','Прайс neelux.space · 12 декабря 2026. Суммы «от» зависят от объёма. Рекламный бюджет оплачивается отдельно.'),row(q,category),modern?chips:null,info,list));
 }
 export function estimator(rate,earned){
  if(!(Number(rate)>0))return null;
@@ -136,11 +143,17 @@ export async function roster(root){
 }
 
 export function quickMenu(go,isMobile){
+ const modern=Boolean(document.documentElement.dataset.studio);
  const paths=[['Вакансии','vacancies'],['Услуги и цены','offers'],['Передать клиента','handoffs'],['Пригласить друга','invite'],['Мои задачи','tasks'],['Шаблоны','templates'],['Кейсы студии','cases'],['Скрипт звонка',isMobile?'callGuide':'calls'],['Баланс',isMobile?'balance':'money'],['Neelux AI','ai'],['Оформление','settings']];
+ if(modern)paths.unshift(['Мои клиенты','clients'],['Сообщения','messages']);
  if(ctx.me.role==='admin')paths.unshift(['Люди и дисциплина','roster']);
- const d=h('dialog',{class:'modal nx-panel nx-quick'}),input=field('Найти действие',{type:'search'}),body=panel();
+ const d=h('dialog',{class:'modal nx-panel nx-quick'+(modern?' p-fast':'')}),input=field('Найти действие',{type:'search'}),body=panel();
  function draw(){
-  const actions=paths.filter(([t])=>t.toLowerCase().includes(input.value.toLowerCase().trim())).map(([t,id])=>action(t,()=>{d.close();go(id)}));put(body,...(actions.length?actions:[sub('Попробуйте другое слово')]));
+  const actions=paths.filter(([t])=>t.toLowerCase().includes(input.value.toLowerCase().trim())).map(([t,id])=>{
+    const item=action(t,async()=>{d.close();if(modern&&id==='handoffs')return quickHandoff25(null,{mobile:isMobile});go(id)});
+    if(modern){item.classList.add('p-shortcut');item.dataset.room=({vacancies:'find',offers:'sites',handoffs:'todo',invite:'gift',tasks:'todo',templates:'chats',cases:'sites',calls:'chats',callGuide:'chats',clients:'people',messages:'chats',roster:'people',money:'cash',balance:'cash',settings:'prefs'})[id]||'spark'}
+    return item;
+   });put(body,...(actions.length?actions:[sub('Попробуйте другое слово')]));
  }
  input.oninput=draw;draw();
  d.append(row(h('h2',{},'Быстрые действия'),action('Закрыть',()=>d.close())),input,body);

@@ -7,7 +7,7 @@ const store=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{toast('Не 
 const styles=[['orbit','Орбита'],['paper','Бумага'],['glass','Призма'],['classic','Studio 24']];
 export function active25(){
  const value=saved(key());
- return ctx.me&&ctx.workspace?.mode!=='partner'?(styles.some(([id])=>id===value)?value:ctx.me.role==='admin'?'orbit':'classic'):'classic';
+ return ctx.me&&ctx.workspace?.mode!=='partner'?(styles.some(([id])=>id===value)?value:ctx.me.role==='admin'?'glass':'classic'):'classic';
 }
 export function sync25(){
  const style=active25();
@@ -15,11 +15,11 @@ export function sync25(){
  else doc.dataset.studio=style;
  return style!=='classic';
 }
-export const action=(title,run,glyph='',cls='')=>h('button',{class:'x-btn '+cls,type:'button',onclick:run},glyph?icon(glyph):null,title);
+export const action=(title,run,glyph='',cls='')=>h('button',{class:'x-btn '+cls,dataset:{glyph},type:'button',onclick:run},glyph?icon(glyph):null,title);
 export function looks25(refresh){
  return h('div',{class:'x-looks'},h('b',{},'Вид рабочего места'),styles.map(([id,text])=>h('button',{type:'button','aria-pressed':String(id===active25()),onclick:()=>{if(store(key(),id)){sync25();refresh()}}},text)));
 }
-export function launch25(refresh){const b=action('Попробовать Studio 25',()=>{if(store(key(),'orbit')){sync25();refresh()}},'spark','x-try');b.title='Попробовать Studio 25';b.setAttribute('aria-label',b.title);return b}
+export function launch25(refresh){const b=action('Попробовать Studio 25',()=>{if(store(key(),'glass')){sync25();refresh()}},'spark','x-try');b.title='Попробовать Studio 25';b.setAttribute('aria-label',b.title);return b}
 export function tabs25(items,active,go){
  return h('div',{class:'x-tabs'},items.map(([id,name])=>h('button',{type:'button','aria-pressed':String(id===active),onclick:()=>go(id)},name)));
 }
@@ -62,6 +62,38 @@ export async function day25(me){
  get('stage=eq.new&remind_at=is.null&order=created_at.desc&limit=30')]);
  return queue25(tasks.filter(t=>!t.assignee_id||t.assignee_id===me.id),[...due,...inbox,...fresh].filter(l=>l.owner_id===me.id));
 }
+function jewel25(){
+ const frame=h('div',{class:'p-sky','aria-hidden':'true'},
+  h('i',{class:'p-orbit'}),h('i',{class:'p-orbit second'}),
+  h('div',{class:'p-shadow'}),h('img',{src:new URL('./shared--prism25.webp',import.meta.url).href,alt:'',class:'p-gem',draggable:'false',decoding:'async'}),
+  [0,1,2,3,4,5].map(i=>h('i',{class:'p-star s'+i})));
+ return frame;
+}
+function when25(value){
+ if(!value)return '';
+ const d=new Date(value);
+ return d.toDateString()===new Date().toDateString()?fmt(value,{hour:'2-digit',minute:'2-digit'}):fmt(value);
+}
+function rankChip25(rank){return h('span',{class:'x-icon',dataset:{rank}},icon(['chat','phone','task','users'][rank]))}
+export function clientMark25(name){
+ const hue=Array.from(name||'').reduce((n,c)=>n+c.charCodeAt(0),0)%4;
+ return h('span',{class:'p-monogram',dataset:{rank:hue},'aria-hidden':'true'},initials(name));
+}
+function queueItem25(r,run){
+ const late=r.rank!==0&&Date.parse(r.at)<Date.now();
+ return h('button',{class:'x-item',type:'button',dataset:{rank:r.rank},onclick:()=>run(r)},
+  rankChip25(r.rank),h('span',{class:'x-desc'},h('b',{},r.title),r.hint?h('span',{},r.hint):null),
+  h('span',{class:'p-time'},h('small',{},r.kind),r.at?h('time',{class:late?'x-late':'',datetime:r.at},late?icon('clock'):null,late?'Просрочено · ':'',when25(r.at)):null),icon('chev'));
+}
+function summary25(rows,apply){
+ const group=h('div',{class:'p-totals','aria-label':'Фильтр по виду дела'});
+ const labels=['Ответы','Звонки','Задачи','Новые'];
+ labels.forEach((text,rank)=>{
+  const n=rows.filter(v=>v.rank===rank).length;
+  group.append(h('button',{type:'button',dataset:{rank},disabled:!n,'aria-pressed':'false',onclick:()=>apply(rank)},rankChip25(rank),h('span',{},h('b',{},n),h('small',{},text))));
+ });
+ return group;
+}
 function art25(){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
  svg.setAttribute('viewBox','0 0 360 230');svg.setAttribute('aria-hidden','true');svg.classList.add('x-art');
@@ -80,30 +112,36 @@ export function home25(rows,{me,go,open,task,refresh,stats={},start,notice,extra
  const order=h('select',{'aria-label':'Сортировка очереди',onchange:()=>draw()},h('option',{value:'priority'},'Важные'),h('option',{value:'time'},'По сроку'));
  let filter='all',limit=8;
  function run(row){if(!row)return go('clients');if(row.t)return task(row.t);return open(row.l)}
- const kicker=h('div',{class:'x-kicker'},date);
+ const kicker=h('div',{class:'x-kicker'},date[0].toUpperCase()+date.slice(1));
  const heroBody=h('div',{class:'x-copy'});
+ const art=jewel25();
+ const steps=summary25(rows,rank=>{filter=filter===rank?'all':rank;limit=8;draw()});
  function draw(){
-  const view=rows.filter(v=>filter==='all'||(filter==='tasks'?v.t:v.l));
+  const view=rows.filter(v=>filter==='all'||(typeof filter==='number'?v.rank===filter:filter==='tasks'?v.t:v.l));
   if(order.value==='time')view.sort((a,b)=>(Date.parse(a.at)||Infinity)-(Date.parse(b.at)||Infinity));
-  const next=view[0],urgent=rows.filter(x=>x.rank<3),upcoming=urgent.filter(x=>x.at&&x.rank!==0).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))[0];
-  const title=next?next.kind+(next.at&&next.rank!==0?' · '+(Date.parse(next.at)<Date.now()?'срок прошёл · '+fmt(next.at):fmt(next.at,{hour:'2-digit',minute:'2-digit'})):''):'Свободное время';
+  const next=view[0],late=next?.rank!==0&&Date.parse(next?.at)<Date.now();
+  const title=next?[next.kind,late?'Срок прошёл':'',when25(next.at)].filter(Boolean).join(' · '):'Свободное время';
   count.textContent=view.length;
-  put(heroBody,kicker,h('h1',{},'Сегодня'),h('div',{class:'x-meta'},'Срочных дел '+urgent.length+' · '+(upcoming?(Date.parse(upcoming.at)<Date.now()?'Срок прошёл ':'Ближайший срок ')+fmt(upcoming.at):'Новые контакты '+(rows.length-urgent.length))),
-    h('div',{class:'x-next'},h('span',{},title),h('strong',{},next?.title||'Можно выбрать нового клиента')),
-    h('div',{class:'x-actions'},action(next?'Начать':'К клиентам',()=>run(next),'chev','x-lime'),start));
-  put(list,...view.slice(0,limit).map(r=>{
-   const late=r.rank!==0&&Date.parse(r.at)<Date.now();
-   return h('button',{class:'x-item',type:'button',onclick:()=>run(r)},h('span',{class:'x-icon'},icon(['chat','phone','task','users'][r.rank])),h('span',{class:'x-desc'},h('small',{class:late?'x-late':''},[r.kind,late?'Срок прошёл':'',r.at?fmt(r.at):''].filter(Boolean).join(' · ')),h('b',{},r.title),r.hint?h('span',{},r.hint):null),icon('chev'));
-  }),view.length>limit?action('Показать ещё',()=>{limit+=12;draw()}):null,!view.length?h('p',{class:'x-empty'},'Здесь всё готово. Задачи на другие дни доступны в общем списке.'):null);
+  for(const [i,b] of [...steps.children].entries())b.setAttribute('aria-pressed',String(filter===i));
+  for(const [i,b] of [...filters.children].entries())b.setAttribute('aria-pressed',String(filter===['all','leads','tasks'][i]));
+  put(heroBody,h('div',{class:'p-heading'},kicker,h('h1',{},'Сегодня')),
+    h('div',{class:'p-upnext'},h('div',{class:'x-next'},h('span',{},title),h('strong',{},next?.title||'Можно выбрать нового клиента')),
+    h('div',{class:'x-actions'},action(next?'Начать':'К клиентам',()=>run(next),'chev','x-lime'),start)));
+  put(list,...view.slice(0,limit).map(r=>queueItem25(r,run)),view.length>limit?action('Показать ещё',()=>{limit+=12;draw()}):null,!view.length?h('p',{class:'x-empty'},'Всё готово. Задачи на другие дни доступны в общем списке.'):null);
  }
- const filters=tabs25([['all','Все'],['leads','Клиенты'],['tasks','Задачи']],filter,id=>{filter=id;for(const [i,b] of [...filters.children].entries())b.setAttribute('aria-pressed',String(id===['all','leads','tasks'][i]));limit=8;draw()});
- header.append(heroBody,art25());
+ const filters=tabs25([['all','Все'],['leads','Клиенты'],['tasks','Задачи']],filter,id=>{filter=id;limit=8;draw()});
+ header.append(heroBody,doc.dataset.studio==='paper'?art25():art);
  part.append(h('div',{class:'x-line'},h('h2',{},'Очередь ',count),order),filters,list);
- const side=h('aside',{class:'x-rail'},h('div',{class:'x-short'},h('h3',{},'Быстрый доступ'),extra,
+ const side=h('aside',{class:'x-rail'},h('div',{class:'x-short p-quick'},h('h3',{},'Быстрый доступ'),extra,
   action('Все задачи',()=>go('tasks'),'task'),action('Neelux AI',()=>go('ai'),'spark'),
   action('Услуги и цены',()=>go('offers'),'folder'),action('Пригласить друга',()=>go('invite'),'gift')),
   notice);
- wrap.append(header,h('div',{class:'x-grid'},part,side));draw();return wrap;
+ if(doc.dataset.studio==='glass'){
+  const update=side.querySelector('[data-glyph="repeat"]');
+  if(update){update.title=update.textContent;update.setAttribute('aria-label',update.title);update.classList.add('p-refresh');part.querySelector('.x-line').append(update)}
+ }
+ wrap.classList.add('p-day');
+ wrap.append(header,h('div',{class:'x-grid'},steps,part,side));draw();return wrap;
 }
 export function notice25(text){
  if(!text)return null;
@@ -144,7 +182,57 @@ export async function decisions25(root,me,go,mobile){
  const kinds=[['profiles','status=eq.pending','Заявки на вход','users'],['deals','status=eq.new','Новые сделки','send'],['payouts','status=eq.pending','Выплаты','wallet'],['tasks','status=eq.open&due_at=lt.'+encodeURIComponent(new Date().toISOString()),'Задачи с просрочкой','clock']];
  const counts=await Promise.all(kinds.map(([table,filter])=>cloud.select(table,filter+'&select=id&limit=1000').then(rows=>rows.length===1000?'1000+':String(rows.length)).catch(()=>'—')));
  if(ctx.me?.id!==me.id||ctx.me.role!=='admin')return;
- put(root,h('div',{class:'x-day'},h('div',{class:'x-hero'},h('div',{class:'x-copy'},h('div',{class:'x-kicker'},'Управление студией'),h('h1',{},'Решения'),h('div',{class:'x-meta'},'Обновлено в '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})),action('Обновить',()=>decisions25(root,me,go,mobile),'repeat','x-lime')),art25()),
- h('div',{class:'x-decisions'},kinds.map(([,filter,label,glyph],i)=>h(mobile?'div':'button',{class:'x-short',...(mobile?{}:{onclick:()=>go(i===3?'a-tasks':'a-requests')})},icon(glyph),h('strong',{},counts[i]),h('b',{},label)))),
+ put(root,h('div',{class:'x-day'},h('div',{class:'x-hero'},h('div',{class:'x-copy'},h('div',{class:'x-kicker'},'Управление студией'),h('h1',{},'Решения'),h('div',{class:'x-meta'},'Обновлено в '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})),action('Обновить',()=>decisions25(root,me,go,mobile),'repeat','x-lime')),doc.dataset.studio==='paper'?art25():jewel25()),
+ h('div',{class:'x-decisions'},kinds.map(([,filter,label,glyph],i)=>h(mobile?'div':'button',{class:'x-short',...(mobile?{}:{onclick:()=>go(i===3?'a-tasks':'a-requests')})},h('span',{class:'x-icon',dataset:{rank:[3,0,2,1][i]}},icon(glyph)),h('strong',{},counts[i]),h('b',{},label)))),
  mobile?h('div',{class:'x-short'},h('p',{},'Проверка заявок и подтверждение выплат доступны в Studio на ПК.'),action('Команда',()=>go('roster'),'users'),action('Партнёры',()=>go('partnerRates'),'gift'),action('Передачи',()=>go('handoffs'),'send'),action('Моя работа',()=>go('today'),'home')):null));
+}
+
+const roomStyles25={
+ chats:['messages','mailbox','templates','feedback','calls','callGuide','trainer','dispatch'],
+ cash:['money','balance','partnerRates','a-partner-rates'],
+ todo:['tasks','a-tasks','handoffs','a-requests','a-goals','a-quality','workflow'],
+ people:['clients','team','roster','a-people','a-live','a-overview','a-leads','a-partner','partnerAdmin'],
+ sites:['offers','cases','projects','learn','knowledge','help','a-funnel'],
+ find:['vacancies','maps','gis','vkg','avito','instagram'],
+ spark:['ai','sales','intelligence','automation'],
+ gift:['invite','tourney'],
+ prefs:['settings','a-settings','profile25','more']
+};
+export function room25(el,id,detail=false){
+ if(!el)return;
+ const room=Object.entries(roomStyles25).find(([,ids])=>ids.includes(id))?.[0];
+ delete el.dataset.room;delete el.dataset.page25;
+ if(!room||detail||!doc.dataset.studio||ctx.workspace?.mode==='partner')return;
+ el.dataset.room=room;el.dataset.page25=id;
+}
+export function organizeTasks25(list,rows,render){
+ const filters=h('div',{class:'p-task-filter'}),body=h('div',{class:'p-list-body'});
+ const todo=rows.filter(t=>t.status==='open');
+ const dates=new Date();dates.setHours(24,0,0,0);
+ const now=Date.now();
+ const options=[['Все',()=>true],['Просрочены',t=>Date.parse(t.due_at)<now],['До конца дня',t=>Date.parse(t.due_at)>=now&&Date.parse(t.due_at)<+dates],['Без срока',t=>!t.due_at]];
+ function filterBy(index){
+  [...filters.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+  put(body,...rows.filter(options[index][1]).map(render));
+ }
+ if(todo.length>1)options.forEach(([label,test],i)=>{
+  const n=todo.filter(test).length;
+  filters.append(h('button',{type:'button',dataset:{rank:[0,1,3,2][i]},disabled:!n,onclick:()=>filterBy(i)},label,h('b',{},n)));
+ });
+ filterBy(0);put(list,filters,body);return list;
+}
+export function sectionLinks25(root){
+ const q=h('input',{type:'search',placeholder:'Найти инструмент','aria-label':'Поиск по названию инструмента'});
+ const tiles=[...root.querySelectorAll('.x-short')];
+ const empty=h('p',{class:'muted',hidden:true},'Ничего не найдено. Попробуйте другое название.');
+ q.oninput=()=>{
+  const text=q.value.toLocaleLowerCase().trim();
+  for(const tile of tiles){
+   const links=[...tile.querySelectorAll('.x-btn')];
+   for(const link of links)link.hidden=!link.textContent.toLocaleLowerCase().includes(text)&&!tile.querySelector('h3')?.textContent.toLocaleLowerCase().includes(text);
+   tile.hidden=links.every(b=>b.hidden);
+  }
+  empty.hidden=tiles.some(t=>!t.hidden);
+ };
+ root.before(q,empty);
 }
