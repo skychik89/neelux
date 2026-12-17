@@ -16,6 +16,10 @@ export async function openHandoff(lead=null,{onSaved,mobile=false,partnerCompany
   error.textContent='';back.hidden=step===0;next.textContent=step===2?'Передать заявку':'Далее';put(body,h('p',{class:'muted handoff-step'},`Шаг ${step+1} из 3 · ${['Что нужно клиенту','Что уже обсудили','Проверить и передать'][step]}`));
   if(step===0)body.append(h('p',{class:'muted'},'Можно выбрать несколько направлений.'),h('div',{class:'handoff-options'},DIRECTIONS.map(d=>{const input=h('input',{type:'checkbox',value:d.id});input.checked=chosen.has(d.id);input.onchange=()=>input.checked?chosen.add(d.id):chosen.delete(d.id);return h('label',{},input,h('span',{},h('b',{},d.label),h('small',{},d.hint)));})));
   if(step===1){body.append(field('Компания',client),field('Способ связи',contact),field('Контактное лицо',person),field('Что нужно и что обсудили',summary));
+   if(document.documentElement.dataset.studio&&!partnerCompany&&lead?.notes?.trim()){
+    const last=lead.notes.trim().split('\n').at(-1);
+    body.append(h('details',{},h('summary',{},'Последняя договорённость'),h('p',{},last),button('Добавить к описанию',()=>{if(!summary.value.includes(last))summary.value=[summary.value,last].filter(Boolean).join('\n');summary.focus()},'btn')));
+   }
    for(const d of chosen){if(!details[d])details[d]=h('textarea',{rows:2,placeholder:d==='merch'?'Какая продукция, тираж, есть ли дизайн? Можно указать «не обсуждали».':d==='automation'?'Какой процесс хотят упростить?':d==='promotion'?'Каких клиентов и из каких каналов хотят привлекать?':d==='website'?'Что должен делать сайт? Есть ли текущий?':'Опишите задачу.'});body.append(field(DIRECTIONS.find(x=>x.id===d).label+' — подробности',details[d]));}
    body.append(h('details',{},h('summary',{},'Бюджет, время и источник — необязательно'),field('Бюджет, если известен',budget),field('Удобное время связи',time),field('Источник лида',origin),field('Комментарий об источнике',originNote)));
   }

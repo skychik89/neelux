@@ -1,5 +1,5 @@
 {
-  "version": "b52aac42596cd49f",
+  "version": "9699addc104a43c6",
   "assets": [
     "browser-bridge.js",
     "client-brief.js",
@@ -48,6 +48,8 @@
     "shared--studio24.css",
     "shared--studio24.js",
     "shared--ui.js",
+    "shared--workspace25.css",
+    "shared--workspace25.js",
     "update-helper.js",
     "usability.css"
   ]

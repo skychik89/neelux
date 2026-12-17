@@ -26,6 +26,10 @@ export function briefToggle(){
 }
 function request(node,force=false){const {lead}=meta.get(node);return queue.enqueue(lead,{force,priority:true});}
 function paint(node,state){
+ if(document.documentElement.dataset.studio&&!node.classList.contains('compact')){
+  const brief=state?.data;const summary=node.summary25??=h('div',{class:'x-summary'});summary.hidden=!brief;
+  if(brief)put(summary,h('b',{},'Neelux AI · гипотеза'),h('p',{},brief.angle||brief.summary||brief.service),h('small',{},brief.siteChecked?'Сайт проверен · '+fmt(brief.site?.checkedAt):'По данным карточки. Сайт не проверен.'));
+ }
  const {lead,compact,onWrite}=meta.get(node),d=state.data;
  if(!d){const busy=['loading','queued'].includes(state.state);put(node,h('div',{class:'m-brief-title'},h('b',{},'Neelux AI'),h('span',{class:'m-chip'},state.state==='loading'?'Изучаю клиента':state.state==='queued'?'В очереди':state.error?'Повторить позже':'Подсказка для разговора')),
   h('p',{class:'m-subtle'},state.state==='loading'?(lead.website?'Читаю главную сайта и подбираю подход.':'Подбираю подход по данным карточки.'):state.state==='queued'?'Разбор начнётся после предыдущего клиента.':state.error?'Не удалось получить разбор. Данные клиента сохранены.':compact?'Что предложить и с чего начать разговор.':'Подскажет приоритетную услугу, аргумент и вопрос клиенту. Если сайт указан, проверит HTML его главной.'),

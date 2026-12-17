@@ -1,3 +1,4 @@
+import * as U25 from './shared--workspace25.js';
 import {leadOffers,hiring,offers,roster,quickMenu,estimator} from './shared--studio24.js';
 import {catalog,quote} from './shared--offers24.js';
 import {renderPartner,renderPartnerAdmin} from './shared--partner-workspace.js';
@@ -21,7 +22,7 @@ let submittedTeamInvite=false;
 let epoch=0,routeSeq=0,team=null,installPrompt=null,registration=null,aiLead=null,searchTimer=null,updating=false;
 let dirtyCheck=()=>false,currentHash='#today',navigationPrompt=null,activeWriter=null,writerDraft=null;
 const clientListState={term:'',stage:'',view:'all',sort:'recent'};
-const names={vacancies:'Вакансии',offers:'Услуги и цены',roster:'Люди и дисциплина',handoffs:'Передачи клиентов',partnerAdmin:'Кабинет Влада',partnerRates:'Партнёры',today:'Сегодня',clients:'Клиенты',tasks:'Задачи',ai:'Neelux AI',more:'Ещё',balance:'Баланс',cases:'Кейсы',templates:'Шаблоны',feedback:'Обратная связь',settings:'Оформление',help:'Установка и помощь',invite:'Пригласить друга',callGuide:'Скрипт звонка'};
+const names={messages:'Сообщения',decisions:'Решения',vacancies:'Вакансии',offers:'Услуги и цены',roster:'Люди и дисциплина',handoffs:'Передачи клиентов',partnerAdmin:'Кабинет Влада',partnerRates:'Партнёры',today:'Сегодня',clients:'Клиенты',tasks:'Задачи',ai:'Neelux AI',more:'Ещё',balance:'Баланс',cases:'Кейсы',templates:'Шаблоны',feedback:'Обратная связь',settings:'Оформление',help:'Установка и помощь',invite:'Пригласить друга',callGuide:'Скрипт звонка'};
 const iconName={handoffs:'send',today:'home',clients:'users',tasks:'task',ai:'spark',more:'sliders'};
 const ico=n=>{const e=document.createElementNS('http://www.w3.org/2000/svg','svg');e.setAttribute('class','ic');e.setAttribute('aria-hidden','true');const u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#i-'+n);e.append(u);return e;};
 const stack=(...children)=>h('div',{class:'m-stack'},children);
@@ -39,10 +40,52 @@ function requestedPage(){
  if(!match||!Object.hasOwn(names,match[1])||(match[2]&&match[1]!=='clients'))return '#today';
  return match[0];
 }
-async function discardChanges(){if(!dirtyCheck())return true;if(!navigationPrompt)navigationPrompt=confirmBox('Уйти без сохранения?','В карточке есть изменения. Вернитесь и нажмите «Сохранить изменения», чтобы они остались в базе.','Уйти без сохранения').finally(()=>{navigationPrompt=null;});return navigationPrompt;}
+async function discardChanges(){if(!dirtyCheck())return true;if(U25.sync25()&&currentHash.startsWith('#clients/')){toast('Черновик останется в этой сессии');return true;}if(!navigationPrompt)navigationPrompt=confirmBox('Уйти без сохранения?','В карточке есть изменения. Вернитесь и нажмите «Сохранить изменения», чтобы они остались в базе.','Уйти без сохранения').finally(()=>{navigationPrompt=null;});return navigationPrompt;}
 function cardLink(title,subtitle,route,icon='chev'){return button('',()=>go(route),'card m-card-link').appendChild(h('div',{},row(h('div',{},h('strong',{},title),h('small',{},subtitle)),ico(icon)))).parentNode;}
-function renderNav(route){put($('mobile-nav'),...(ctx.workspace?.mode==='partner'?['today','clients','handoffs','ai','more']:['today','clients','tasks','ai','more']).map(id=>{const b=button(names[id],()=>go(id),'');b.prepend(ico(iconName[id]));b.setAttribute('aria-current',id===route||id==='more'&&!['today','clients','tasks','ai'].includes(route)?'page':'false');return b;}));$('mobile-nav').hidden=!ctx.me;}
-function reset(){epoch++;routeSeq++;clearTimeout(searchTimer);activeWriter?.abort();activeWriter=null;writerDraft=null;dirtyCheck=()=>false;currentHash='#today';Object.assign(clientListState,{term:'',stage:'',view:'all',sort:'recent'});aiLead=null;ctx.me=null;ctx.workspace=null;ctx.team=null;team=null;for(const dlg of document.querySelectorAll('dialog')){dlg.close();dlg.remove();}put(root);$('mobile-nav').hidden=true;$('account-label').textContent='Для вашей команды';window.dispatchEvent(new Event('neelux:account-reset'));}
+let savedScroll25=0,loaded25=0;
+function navMobile25(name){
+ const nav=$('mobile-nav'),header=$('refresh').parentElement;
+ let avatar=$('avatar25');
+ if(!U25.sync25()){avatar?.remove();return false}
+ if(!avatar){avatar=U25.action((ctx.me.display_name||ctx.me.username||'Я').trim().slice(0,1).toUpperCase(),()=>go('more'));avatar.id='avatar25';avatar.setAttribute('aria-label','Профиль');header.append(avatar)}
+ const target=({tasks:'today',handoffs:'clients',invite:'balance',templates:'messages',ai:'messages'})[name]||name;
+ const items=[['today','Сегодня','home'],['clients','Клиенты','users'],['messages','Сообщения','chat'],['balance','Доход','wallet']];
+ put(nav,...items.map(([id,label,icoName])=>h('button',{'aria-current':target===id?'page':'false',onclick:()=>go(id)},ico(icoName),label)));
+ nav.hidden=false;return true;
+}
+function decorate25(page,name,id,me){
+ if(!U25.sync25()){if(name==='more')page.prepend(U25.launch25(()=>route({force:true})));return}
+ const items=[[['clients','База'],['handoffs','Переданы']],[['messages','Контакты'],['templates','Шаблоны'],['ai','Neelux AI']],[['balance','Баланс'],['invite','Приглашения']],[['tasks','Все задачи'],['today','Очередь']]];
+ const row=items.find(r=>r.some(([v])=>v===name));
+ if(!id&&name!=='today'&&row)page.prepend(U25.tabs25(row,name,go));
+ if(name==='more')page.prepend(h('div',{class:'x-short'},me.role==='admin'?U25.action('Управление',()=>go('decisions'),'sliders','x-lime'):null,U25.action('Все задачи',()=>go('tasks'),'task'),U25.action('Neelux AI',()=>go('ai'),'spark'),U25.looks25(()=>route({force:true}))));
+ if(!row&&!['more','decisions'].includes(name))page.prepend(U25.action('Профиль',()=>go('more'),'chev'));
+}
+async function messages25(page,me){
+ const search=h('input',{type:'search',placeholder:'Компания или телефон','aria-label':'Поиск диалогов'}),list=stack(),stamp=epoch;let request=0,timer;
+ async function find(){
+  const rev=++request;
+  try{
+   const leads=await data.queryClients(me,{term:search.value});
+   if(!live(stamp,me.id)||rev!==request)return;
+   put(list,...leads.map(l=>{
+    const links=(l.socials||[]).filter(s=>/^https:\/\/(?:www\.)?(?:t\.me|vk\.com|vk\.ru)\//i.test(s)).slice(0,3).map(s=>{const a=link(s,/t\.me\//i.test(s)?'Telegram':'ВКонтакте');a.classList.add('x-btn');return a});
+    const p=phoneKey(l.phones?.[0]||'');if(p){const a=link('https://wa.me/'+p,'WhatsApp');a.classList.add('x-btn');links.push(a)}
+    return h('article',{class:'x-short'},U25.action(l.name,()=>go('clients/'+l.id),'users'),h('div',{class:'x-actions'},...links,U25.action('Текст с AI',()=>{aiLead=l;go('ai')},'spark')));
+   }),leads.length?null:note('Ничего не найдено. Проверьте название или телефон.'));
+  }catch(e){if(live(stamp,me.id)&&rev===request)put(list,note('Не удалось загрузить контакты.'),U25.action('Повторить',find))}
+ }
+ search.oninput=()=>{clearTimeout(timer);request++;timer=setTimeout(find,260)};
+ put(page,intro('Сообщения','Недавние клиенты. Переписка откроется в мессенджере. Рабочая почта доступна на ПК.'),stack(search,list));await find()
+}
+async function today25(page,me){
+ const rows=await U25.day25(me),taskZone=h('div',{});
+ if(ctx.me?.id!==me.id)return;
+ const extra=[U25.action('Передать клиента',()=>openHandoff(null,{mobile:true}),'send'),U25.action('Набор',()=>go('vacancies'),'users')];
+ put(page,taskZone,U25.home25(rows,{me,go,open:l=>go('clients/'+l.id),task:t=>{put(taskZone,taskCard(t,me),U25.action('Закрыть',()=>put(taskZone)));taskZone.scrollIntoView({block:'center'})},extra,notice:U25.notice25(team?.announcement),mobile:true}),!me.onboarded?firstSteps(me):null)
+}
+function renderNav(route){if(navMobile25(route))return;put($('mobile-nav'),...(ctx.workspace?.mode==='partner'?['today','clients','handoffs','ai','more']:['today','clients','tasks','ai','more']).map(id=>{const b=button(names[id],()=>go(id),'');b.prepend(ico(iconName[id]));b.setAttribute('aria-current',id===route||id==='more'&&!['today','clients','tasks','ai'].includes(route)?'page':'false');return b;}));$('mobile-nav').hidden=!ctx.me;}
+function reset(){U25.clear25();$('avatar25')?.remove();savedScroll25=loaded25=0;epoch++;routeSeq++;clearTimeout(searchTimer);activeWriter?.abort();activeWriter=null;writerDraft=null;dirtyCheck=()=>false;currentHash='#today';Object.assign(clientListState,{term:'',stage:'',view:'all',sort:'recent'});aiLead=null;ctx.me=null;ctx.workspace=null;ctx.team=null;team=null;for(const dlg of document.querySelectorAll('dialog')){dlg.close();dlg.remove();}put(root);$('mobile-nav').hidden=true;$('account-label').textContent='Для вашей команды';window.dispatchEvent(new Event('neelux:account-reset'));}
 async function login(existing=false){if(pendingInvite&&!existing)return inviteRegister();reset();await window.NeeluxAppearance.reset();const user=h('input',{name:'username',autocomplete:'username',autocapitalize:'none',spellcheck:'false',required:true,placeholder:'Ваш логин Studio'}),pass=h('input',{name:'password',type:'password',autocomplete:'current-password',required:true}),err=h('p',{class:'m-error',role:'alert'}),show=h('button',{class:'btn ghost',type:'button','aria-label':'Показать пароль'},'Показать');show.onclick=()=>{pass.type=pass.type==='password'?'text':'password';show.textContent=pass.type==='password'?'Показать':'Скрыть';show.setAttribute('aria-label',pass.type==='password'?'Показать пароль':'Скрыть пароль');};
  const submit=h('button',{class:'btn primary m-primary-block',type:'submit'},'Войти в Studio');
  const f=h('form',{},h('img',{class:'m-logo',src:'icons--icon192.png',alt:''}),h('h1',{},'Ваша Studio.\nТеперь с телефона.'),note('Войдите с тем же логином и паролем, что и на компьютере.'),label('Логин',user),label('Пароль',pass),show,err,submit);
@@ -137,8 +180,9 @@ async function boot(){if(pendingInvite&&!inviteCompleting)return inviteRegister(
  }catch(e){if(stamp!==epoch)return;if(e.code==='auth')return login();put(root,card(h('h1',{},'Не удалось подключиться'),h('p',{class:'m-error'},e.message),note('Вход сохранён. Данные не удалялись.'),button('Повторить',boot,'btn primary'),button('Выйти из этого аккаунта',logout,'btn ghost')));}}
 async function logout(){if(!await confirmBox('Выйти из Studio?','Данные в базе останутся. Несохранённые изменения и черновик AI на телефоне будут закрыты. Для повторного входа понадобятся логин и пароль.','Выйти'))return;submittedTeamInvite=false;history.replaceState(null,'',location.pathname+location.search+'#today');reset();await cloud.signOut();await login();}
 async function route({force=false}={}){if(!ctx.me)return;const target=location.hash||'#today';if(dirtyCheck()&&(force||target!==currentHash)){if(!await discardChanges()){history.replaceState(null,'',currentHash);return;}}activeWriter?.abort();activeWriter=null;dirtyCheck=()=>false;const me=ctx.me,stamp=epoch,seq=++routeSeq;const raw=location.hash.slice(1)||'today',[name,id]=raw.split('/');const routeName=Object.hasOwn(names,name)?name:'today';renderNav(routeName);root.classList.remove('m-enter');root.setAttribute('aria-busy','true');put(root,h('div',{class:'m-skeleton','aria-label':'Загрузка'}),note('Обновляю данные…'));const page=h('div',{});
- try{if(ctx.workspace?.mode==='partner'){if(routeName==='more'){put(page,intro('Мой кабинет'),stack(cardLink('Моя команда','Обычная Studio для ваших сотрудников','tasks','users'),cardLink('Данные кабинета','Каталог и пароль','help','sliders'),cardLink('Оформление','Четыре привычные темы','settings','sliders'),button('Выйти',logout,'btn ghost')));}else if(routeName==='settings')await settings(page,me);else await renderPartner(page,({today:'home',tasks:'team',help:'settings'})[routeName]||routeName,{mobile:true,go});}else if(routeName==='handoffs')await renderHandoffs(page,{mobile:true});else if(routeName==='partnerAdmin')await renderPartnerAdmin(page);else if(routeName==='partnerRates'){const panel=h('section',{});page.append(panel);await renderPartnerCommission(panel);}else if(routeName==='clients'&&id==='due'){clientListState.view='due';await clients(page,me);}else if(routeName==='clients'&&id)await client(page,me,id);else await ({vacancies:hiring,offers,roster,today,clients,tasks,ai,more,balance,cases,templates,feedback,settings,help,invite,callGuide})[routeName](page,me);if(!live(stamp,me.id)||seq!==routeSeq)return;if(!['today','clients','tasks','ai','more'].includes(routeName))page.prepend(button('Назад в меню',()=>go('more'),'btn ghost m-back'));put(root,...page.childNodes);currentHash=location.hash||'#today';dirtyCheck=page._dirtyCheck||(()=>false);activateBriefs(root);root.classList.add('m-enter');window.scrollTo({top:0,behavior:'instant'});root.focus({preventScroll:true});document.title=`${names[routeName]} · Neelux Studio`;}catch(e){if(!live(stamp,me.id)||seq!==routeSeq)return;if(e.code==='auth')return login();put(root,intro(names[routeName]),card(h('h2',{},'Не удалось открыть раздел'),h('p',{class:'m-error'},e.message),note('Данные сохранены. Проверьте интернет и попробуйте ещё раз.'),button('Повторить',route,'btn primary'),button('На сегодня',()=>go('today'),'btn ghost')));}finally{if(seq===routeSeq)root.removeAttribute('aria-busy');}}
+ try{if(ctx.workspace?.mode==='partner'){if(routeName==='more'){put(page,intro('Мой кабинет'),stack(cardLink('Моя команда','Обычная Studio для ваших сотрудников','tasks','users'),cardLink('Данные кабинета','Каталог и пароль','help','sliders'),cardLink('Оформление','Четыре привычные темы','settings','sliders'),button('Выйти',logout,'btn ghost')));}else if(routeName==='settings')await settings(page,me);else await renderPartner(page,({today:'home',tasks:'team',help:'settings'})[routeName]||routeName,{mobile:true,go});}else if(routeName==='decisions'&&me.role==='admin'&&U25.sync25())await U25.decisions25(page,me,go,true);else if(routeName==='messages'&&U25.sync25())await messages25(page,me);else if(['messages','decisions'].includes(routeName))await more(page,me);else if(routeName==='handoffs')await renderHandoffs(page,{mobile:true});else if(routeName==='partnerAdmin')await renderPartnerAdmin(page);else if(routeName==='partnerRates'){const panel=h('section',{});page.append(panel);await renderPartnerCommission(panel);}else if(routeName==='clients'&&id==='due'){clientListState.view='due';await clients(page,me);}else if(routeName==='clients'&&id)await client(page,me,id);else await ({vacancies:hiring,offers,roster,today,clients,tasks,ai,more,balance,cases,templates,feedback,settings,help,invite,callGuide})[routeName](page,me);if(!live(stamp,me.id)||seq!==routeSeq)return;if(ctx.workspace?.mode!=='partner')decorate25(page,routeName,id,me);if(!U25.sync25()&&!['today','clients','tasks','ai','more'].includes(routeName))page.prepend(button('Назад в меню',()=>go('more'),'btn ghost m-back'));put(root,...page.childNodes);currentHash=location.hash||'#today';dirtyCheck=page._dirtyCheck||(()=>false);activateBriefs(root);root.classList.add('m-enter');const returning=loaded25&&routeName==='clients'&&!id;window.scrollTo({top:returning?savedScroll25:0,behavior:'instant'});if(returning||routeName!=='clients')loaded25=0;root.focus({preventScroll:true});document.title=`${names[routeName]} · Neelux Studio`;}catch(e){if(!live(stamp,me.id)||seq!==routeSeq)return;if(e.code==='auth')return login();put(root,intro(names[routeName]),card(h('h2',{},'Не удалось открыть раздел'),h('p',{class:'m-error'},e.message),note('Данные сохранены. Проверьте интернет и попробуйте ещё раз.'),button('Повторить',route,'btn primary'),button('На сегодня',()=>go('today'),'btn ghost')));}finally{if(seq===routeSeq)root.removeAttribute('aria-busy');}}
 async function today(page,me){
+ if(U25.sync25())return today25(page,me);
  const [stats,taskRows,reminders]=await data.overview(me);
  put(page,intro(`Здравствуйте, ${(me.display_name||me.username).split(' ')[0]}`,'Всё важное для рабочего дня — на одном экране.',new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',weekday:'long'})),stack(
   card(row(h('h2',{},'Быстрые действия'),button('Все действия',()=>quickMenu(go,true),'btn ghost')), button('Передать клиента',()=>openHandoff(null,{mobile:true}),'btn primary m-primary-block'),
@@ -198,7 +242,7 @@ async function invite(page,me){
    rewards?note(`Подтверждённые бонусы: ${money(rewards.earned)} · В ожидании: ${rewards.waiting}`):null)));
 }
 function leadCard(l,{brief=true}={}){
- const open=button('',()=>go('clients/'+l.id),'m-lead-open');open.append(row(h('div',{},h('strong',{},l.name),h('small',{},[l.niche,l.city].filter(Boolean).join(' · '))),ico('chev')),
+ const open=button('',()=>{if(U25.sync25()){savedScroll25=window.scrollY;loaded25=1}go('clients/'+l.id)},'m-lead-open');open.append(row(h('div',{},h('strong',{},l.name),h('small',{},[l.niche,l.city].filter(Boolean).join(' · '))),ico('chev')),
   h('div',{class:'m-lead-badges'},h('span',{class:'m-chip'},STAGES[l.stage]||'Новый'),h('span',{class:'m-chip'},l.website?'Есть сайт':'Сайт не указан'),l.rating!=null?h('span',{class:'m-chip'},'Рейтинг '+l.rating):null),
   l.remind_at?h('p',{class:'m-reminder'+(dueLead(l)?' overdue':'')},`${dueLead(l)?'Пора связаться':'Напоминание'} · ${fmt(l.remind_at)}`):null);
  return h('article',{class:'card m-client-card'},open,brief?mobileBrief(l,{compact:true}):null);
@@ -230,9 +274,9 @@ async function client(page,me,id){
  const stamp=epoch,l=await data.getLead(me,id);if(!live(stamp,me.id))return;
  const stage=h('select',{},...Object.entries(STAGES).map(([value,name])=>h('option',{value},name)));stage.value=l.stage;
  const notes=h('textarea',{rows:5,value:l.notes||'',placeholder:'Что обсудили, что важно клиенту, какой следующий шаг…'}),reminder=h('input',{type:'datetime-local',value:dateLocal(l.remind_at)}),saveState=h('p',{class:'m-subtle',role:'status'});
- const values=()=>JSON.stringify([stage.value,notes.value,reminder.value]);let baseline=values();page._dirtyCheck=()=>values()!==baseline;
- const changed=()=>{saveState.textContent=page._dirtyCheck()?'Есть несохранённые изменения':'Все изменения сохранены';saveState.classList.toggle('m-unsaved',page._dirtyCheck());};for(const input of [stage,notes,reminder]){input.addEventListener('input',changed);input.addEventListener('change',changed);}
- const save=async()=>{const saved=values();const updated=await data.saveLead(me,l,{stage:stage.value,notes:notes.value,remind_at:reminder.value});if(!live(stamp,me.id))return;l.updated_at=updated.updated_at;baseline=saved;toast('Изменения сохранены');if(!page._dirtyCheck()){dirtyCheck=()=>false;await route();}else changed();};
+ const values=()=>JSON.stringify([stage.value,notes.value,reminder.value]);let baseline=values();const modern=U25.sync25(),draft=modern?U25.draft25(me,l,[stage,notes,reminder]):null;page._dirtyCheck=()=>values()!==baseline;
+ const changed=()=>{draft?.remember();saveState._reveal?.();saveState.textContent=page._dirtyCheck()?'Есть несохранённые изменения':'Все изменения сохранены';saveState.classList.toggle('m-unsaved',page._dirtyCheck());};for(const input of [stage,notes,reminder]){input.addEventListener('input',changed);input.addEventListener('change',changed);}
+ const save=async()=>{const saved=values();const updated=await data.saveLead(me,l,{stage:stage.value,notes:notes.value,remind_at:reminder.value});if(!live(stamp,me.id))return;l.updated_at=updated.updated_at;baseline=saved;if(!page._dirtyCheck())draft?.clear();else draft?.remember();toast('Изменения сохранены');if(!page._dirtyCheck()){dirtyCheck=()=>false;await route();}else changed();};
  const contacts=h('div',{class:'m-contact-grid'});for(const p of (l.phones||[]).slice(0,2)){const k=phoneKey(p);if(k)contacts.append(h('a',{class:'btn',href:'tel:+'+k},ico('phone'),'Позвонить'),h('a',{class:'btn',href:'https://wa.me/'+k,target:'_blank',rel:'noopener noreferrer'},'WhatsApp'));}
  for(const url of (l.socials||[]).slice(0,5)){const a=link(url,/t\.me/.test(url)?'Telegram':/vk\./.test(url)?'ВКонтакте':'Другой контакт');a.classList.add('btn');contacts.append(a);}
  if(l.website){const a=link(l.website,'Открыть сайт');a.classList.add('btn');contacts.append(a);}
@@ -254,11 +298,21 @@ async function client(page,me,id){
  put(page,button('Назад к клиентам',()=>go('clients'),'btn ghost m-back'),intro(l.name,[l.niche,l.city].filter(Boolean).join(' · ')),stack(
   card(h('p',{class:'eyebrow'},'1 · Связаться'),contacts.childNodes.length?contacts:note('Контакты пока не указаны.'),l.address?note(l.address):null),
   activeLead(l)?h('details',{class:'card'},h('summary',{},'Скрипт звонка'),guide(me,l,(...result)=>{recordOutcome(...result);saveState.scrollIntoView({block:'center'}); })):null,
-  card(h('h2',{},'Клиент готов к следующему шагу?'),note('Передайте сразу несколько направлений: сайт, продвижение, автоматизация или мерч.'),button('Передать клиента',()=>openHandoff(l,{mobile:true}),'btn primary m-primary-block')),
+  card(h('h2',{},'Клиент готов к следующему шагу?'),note('Передайте сразу несколько направлений: сайт, продвижение, автоматизация или мерч.'),button('Передать клиента',()=>{if(modern&&page._dirtyCheck()){toast('Сохраните изменения перед передачей');return}return openHandoff(l,{mobile:true})},'btn primary m-primary-block')),
   card(h('p',{class:'eyebrow'},'2 · Понять задачу'),mobileBrief(l,{onWrite:write}),leadOffers(l)),
   card(h('p',{class:'eyebrow'},'3 · Зафиксировать следующий шаг'),h('div',{class:'m-detail'},
    activeLead(l)?h('section',{},h('h2',{},'Как прошёл звонок?'),h('div',{class:'m-reminder-quick'},callOutcome('Не ответил',null,1),callOutcome('Перезвонить',null,1),callOutcome('Заинтересован','replied',1),callOutcome('Отказ','lost',0))):null,
    label('Этап',stage),label('Заметки и договорённости',notes),label('Напомнить',reminder),quick,note('Проверьте этап и дату, затем нажмите «Сохранить изменения». Напоминание появится в разделе «Сегодня».'),h('div',{class:'m-save-area'},saveState,button('Сохранить изменения',save,'btn primary m-primary-block')))),card(trail)));
+ if(modern){
+  const block=page.lastElementChild,[contact,...parts]=[...block.children],hist=parts.pop(),next=parts.pop(),offer=parts.pop(),transfer=parts.pop(),save=next.querySelector('.m-save-area');
+  const main=stack(offer.querySelector('.m-client-brief')?.summary25,...parts,next),dataPanel=stack(contact),proposal=stack(offer,transfer);
+  const links=contact.querySelector('.m-contact-grid');
+  const summary=h('div',{class:'x-context'},h('b',{},[STAGES[l.stage],l.remind_at?fmt(l.remind_at):'',me.display_name].filter(Boolean).join(' · ')),h('p',{},l.notes?.trim().split('\n').at(-1)||''));
+  save.classList.add('x-save');save.hidden=!page._dirtyCheck();saveState._reveal=()=>{save.hidden=!page._dirtyCheck()};
+  put(block,summary,links,...U25.panels25([['next','Контакт',main],['log','История',hist,()=>{trail.open=true}],['info','Данные',dataPanel],['offer','Предложение и AI',proposal]]),save);
+  contact.prepend(h('p',{},[l.name,l.niche,l.city].filter(Boolean).join(' · ')));contact.querySelector('.eyebrow')?.remove();
+  if(page._dirtyCheck())changed();
+ }
 }
 
 function taskCard(t,me){const overdue=t.status==='open'&&t.due_at&&new Date(t.due_at)<Date.now();return card(h('strong',{},t.title),t.body?h('p',{class:'m-notes'},t.body):null,h('p',{class:'m-task-status'+(overdue?' overdue':'')},t.due_at?`${overdue?'Просрочено · ':''}${fmt(t.due_at)}`:'Без срока'),h('div',{class:'m-task-actions'},button(t.status==='open'?'Выполнить задачу':'Вернуть в работу',async()=>{if(!await confirmBox(t.status==='open'?'Задача выполнена?':'Вернуть задачу?',t.title,t.status==='open'?'Да, выполнена':'Вернуть'))return;await data.taskStatus(me,t);toast('Статус сохранён');await route();},'btn'+(t.status==='open'?' primary':''))));}
