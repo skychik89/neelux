@@ -1,3 +1,4 @@
+import {managerHelp,coachPanel} from './shared--coach-panel.js';
 import {requireTelegram,closeLink,linking} from './shared--telegram-entry.js';
 import {enterStudio,resetEntry} from './shared--entry25.js';
 import * as U25 from './shared--workspace25.js';
@@ -326,6 +327,7 @@ async function client(page,me,id){
  const history=stack(),trail=h('details',{},h('summary',{},'История действий'),history);let loaded=false;trail.ontoggle=async()=>{if(!trail.open||loaded)return;put(history,note('Загружаю историю…'));try{const rows=await cloud.select('activity',`user_id=eq.${data.uuid(me.id)}&meta->>lead=eq.${data.uuid(id)}&select=kind,meta,created_at&order=created_at.desc&limit=40`);if(!live(stamp,me.id))return;put(history,...(rows.length?rows.map(r=>h('div',{},h('b',{},({touch:'Контакт с клиентом',lead_update:'Карточка обновлена',stage:'Этап изменён',deal:'Клиент передан'}[r.kind]||'Действие')),note(fmt(r.created_at)))):[note('Записей пока нет.')]));loaded=true;}catch(e){put(history,note(e.message));}};
  put(page,button('Назад к клиентам',()=>go('clients'),'btn ghost m-back'),intro(l.name,[l.niche,l.city].filter(Boolean).join(' · ')),stack(
   card(h('p',{class:'eyebrow'},'1 · Связаться'),contacts.childNodes.length?contacts:note('Контакты пока не указаны.'),l.address?note(l.address):null),
+  coachPanel(()=>({lead:l,niche:l.niche,myName:me.display_name})),managerHelp(l,me),
   activeLead(l)?h('details',{class:'card'},h('summary',{},'Скрипт звонка'),guide(me,l,(...result)=>{recordOutcome(...result);saveState.scrollIntoView({block:'center'}); })):null,
   card(h('h2',{},'Клиент готов к следующему шагу?'),note('Передайте сразу несколько направлений: сайт, продвижение, автоматизация или мерч.'),button('Передать клиента',()=>{if(modern&&page._dirtyCheck()){toast('Сохраните изменения перед передачей');return}return openHandoff(l,{mobile:true})},'btn primary m-primary-block')),
   card(h('p',{class:'eyebrow'},'2 · Понять задачу'),mobileBrief(l,{onWrite:write}),leadOffers(l)),
@@ -385,6 +387,7 @@ async function ai(page,me){
  const suggestion=h('p',{class:'nx-sub nx-pre'}),product=h('select',{'aria-label':'Что предлагаем'},h('option',{value:''},'Подобрать автоматически'),catalog.filter(p=>!p.hidden).map(p=>h('option',{value:p.name},p.name)));product.value=draft.service||'';product.onchange=()=>{const p=catalog.find(x=>x.name===product.value);suggestion.textContent=p?quote(p):'';draft.service=product.value;};product.onchange();
  const remember=()=>{Object.assign(draft,{source,task:task.value,channel:channel.value,name:name.value,niche:niche.value,context:context.value});};for(const e of [task,channel,name,niche,context]){e.addEventListener('input',remember);e.addEventListener('change',remember);}
  choice.onchange=()=>{source=available.find(l=>l.id===choice.value)||null;name.value=source?.name||'';niche.value=source?.niche||'';name.readOnly=niche.readOnly=!!source;selectedNote.textContent=source?'Используются данные выбранного клиента из вашей базы.':'Укажите название, нишу и контекст вручную.';remember();};
+ const coach=coachPanel(()=>({lead:source,niche:niche.value,context:context.value,myName:me.display_name,service:product.value}));for(const e of [product,choice,niche,context]){e.addEventListener('change',coach.refresh);e.addEventListener('input',coach.refresh);}
  const showOutputs=()=>put(results,...draft.outputs.map((v,i)=>{const output=h('textarea',{class:'m-answer',value:v,'aria-label':`Вариант ${i+1}`});output.oninput=()=>{draft.outputs[i]=output.value;};return card(h('h2',{},`Вариант ${i+1}`),note('Можно отредактировать текст перед копированием.'),output,button('Копировать',async()=>{await navigator.clipboard.writeText(output.value);toast('Текст скопирован');},'btn primary m-primary-block'));}));showOutputs();
  const cancel=button('Остановить подготовку',()=>activeWriter?.abort(),'btn ghost m-primary-block');cancel.hidden=true;
  const generate=button('Подготовить текст',async()=>{
@@ -399,7 +402,7 @@ async function ai(page,me){
   }catch(e){if(!live(stamp,me.id))return;status.textContent=controller.signal.aborted?'Подготовка остановлена. Предыдущий текст сохранён.':String(e.message).startsWith('NEELUX AI')?e.message:'NEELUX AI: '+e.message;}
   finally{cancel.hidden=true;for(const field of [choice,task,channel,name,niche,context,product])field.disabled=false;if(activeWriter===controller)activeWriter=null;}
  },'btn primary m-primary-block','spark');
- put(page,intro('Neelux AI','1. Выберите клиента. 2. Укажите задачу. 3. Проверьте и скопируйте текст.'),stack(card(h('div',{id:'m-ai-form'},label('Клиент из моей базы',choice),selectedNote,label('Клиент',name),label('Ниша',niche),label('Что подготовить',task),label('Мессенджер',channel),label('Что предлагаем',product),suggestion,button('Услуги и цены',()=>go('offers'),'btn ghost'),label('Контекст и пожелания',context),generate,cancel,status)),results,
+ put(page,intro('Neelux AI','1. Выберите клиента. 2. Укажите задачу. 3. Проверьте и скопируйте текст.'),stack(card(h('div',{id:'m-ai-form'},label('Клиент из моей базы',choice),selectedNote,label('Клиент',name),label('Ниша',niche),label('Что подготовить',task),label('Мессенджер',channel),label('Что предлагаем',product),suggestion,button('Услуги и цены',()=>go('offers'),'btn ghost'),label('Контекст и пожелания',context),coach,generate,cancel,status)),results,
   card(note('AI ничего не отправляет клиенту сам. Черновик остаётся в памяти этого сеанса, пока вы не выйдете из аккаунта.'),button('Очистить черновик',async()=>{if(!await confirmBox('Очистить черновик?','Введённый контекст и подготовленные варианты будут убраны с этого телефона. База клиента не изменится.','Очистить'))return;writerDraft=null;await route();},'btn ghost'))));
 }
 

@@ -727,3 +727,11 @@ html body .tg-gate .tg-plain:hover{color:white}
  html body .tg-gate .tg-plain{font-size:12px}
 }
 @media(max-height:630px){.tg-gate .tg-frame{padding-block:20px}.tg-gate ol{margin:10px 0 15px;padding-top:12px;gap:9px}.tg-gate .tg-who{margin-top:10px}.tg-gate .tg-orb{width:42px;height:42px;margin-top:-3px}}
+
+.nx-coach{margin:10px 0;padding:13px 15px;border-radius:16px;border:1px solid color-mix(in srgb,currentColor 15%,transparent);background:color-mix(in srgb,currentColor 4%,transparent);min-width:0;overflow-wrap:anywhere}
+.nx-coach>summary{cursor:pointer;font-size:14px;font-weight:650;line-height:1.55}
+.nx-coach>summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.nx-coach .coach-body{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;font-size:14px;line-height:1.5;padding-top:12px}
+.nx-coach .coach-body small{font-size:13px;color:inherit;opacity:.82}
+.nx-coach textarea{width:100%;min-height:74px;font-size:16px;box-sizing:border-box}
+.nx-coach .btn{min-height:44px}

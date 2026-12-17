@@ -1,5 +1,5 @@
 {
-  "version": "3b8f074ce5748a99",
+  "version": "f233b1ef539246cd",
   "assets": [
     "browser-bridge.js",
     "client-brief.js",
@@ -31,6 +31,8 @@
     "shared--case-catalog.js",
     "shared--cities.js",
     "shared--cloud.js",
+    "shared--coach-panel.js",
+    "shared--coach26.js",
     "shared--config.js",
     "shared--core.js",
     "shared--entry25.js",
