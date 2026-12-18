@@ -735,3 +735,14 @@ html body .tg-gate .tg-plain:hover{color:white}
 .nx-coach .coach-body small{font-size:13px;color:inherit;opacity:.82}
 .nx-coach textarea{width:100%;min-height:74px;font-size:16px;box-sizing:border-box}
 .nx-coach .btn{min-height:44px}
+
+.mgr-day{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:clamp(15px,3vw,26px);border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:22px;min-width:0;grid-column:1/-1}
+.mgr-day .card-head,.mgr-day .mgr-buttons{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mgr-day .mgr-buttons{justify-content:flex-start}
+.mgr-day h2{margin:0;font-size:21px}
+.mgr-day .mgr-body{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;font-size:14px}
+.mgr-day .mgr-lines{white-space:pre-line;line-height:1.75;overflow-wrap:anywhere;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,currentColor 5%,transparent)}
+.mgr-day summary{cursor:pointer;padding:10px 0;font-weight:600}
+.mgr-day details{border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.mgr-day textarea{display:block;width:100%;margin-top:8px;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.45;resize:vertical;min-height:120px}
+.mgr-day small{opacity:.82;line-height:1.5;font-size:13px}

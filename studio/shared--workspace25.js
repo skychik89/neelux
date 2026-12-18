@@ -183,6 +183,38 @@ export function shortcuts25(l,stage,remind,notes,update){
  return h('div',{class:'x-actions'},[['Не ответили','',1],['Написать позже','',1],['Есть интерес','replied',1],['Отказ','lost',0]].map(([text,...args])=>action(text,()=>choose(text,...args))));
 }
 const local=d=>new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+function managerPanel(me,go,mobile){
+ const content=h('div',{class:'mgr-body'}),status=h('small',{role:'status'}),editor=h('textarea',{rows:7,maxlength:1500,'aria-label':'Комментарий к отчёту',value:'Что сделал — \nНужно решение Дмитрия — \nПлан на завтра — '});
+ const box=h('section',{class:'card mgr-day'},h('div',{class:'card-head'},h('h2',{},'День менеджера'),action('Обновить цифры',()=>refresh(),'refresh')),content,status);
+ let seq=0;
+ const stillHere=()=>ctx.me?.id===me.id&&ctx.me?.role==='admin'&&ctx.workspace?.mode!=='partner'&&box.isConnected;
+ async function refresh(){
+  const rev=++seq;
+  status.textContent='Собираем сводку…';
+  try{
+   const data=await cloud.api('rpc/studio_manager_day',{method:'POST',body:{},expectedUser:me.id});
+   if(!stillHere()||rev!==seq)return;
+   if(!data?.report)throw Error();
+   const section=(title,value,empty)=>h('details',{},h('summary',{},title),h('div',{class:'mgr-lines'},value||empty));
+   const copy=action('Скопировать отчёт',async()=>{
+    if(!stillHere()||rev!==seq)return;
+    const text=data.report+'\n\n'+editor.value.trim();
+    try{await navigator.clipboard.writeText(text);status.textContent='Скопировано. Отправьте отчёт Дмитрию в личку.'}
+    catch{const out=h('textarea',{'aria-label':'Текст для копирования',rows:10,readOnly:true,value:text});content.querySelector('[aria-label="Текст для копирования"]')?.remove();content.append(out);out.focus();out.select();status.textContent='Скопируйте выделенный текст.'}
+   },'copy','x-lime');
+   put(content,h('div',{class:'mgr-lines'},data.report),
+    h('small',{},'По отметкам Studio. Ниже до пяти записей в каждом разделе.'),
+    section('Мои поручения',data.assigned,'Открытых поручений нет.'),
+    section('Новички за 72 часа',data.newcomers,'Новых регистраций нет.'),
+    section('Просроченные контакты',data.overdue,'Все напоминания в срок.'),
+    h('div',{class:'mgr-buttons'},action('Мои задачи',()=>go('tasks'),'task'),action('Передачи',()=>go('handoffs'),'send'),action('Команда',()=>go('roster'),'users')),
+    h('label',{},'Комментарий к отчёту',editor),copy);
+   status.textContent='Черновик хранится до выхода из раздела. Отправка вручную.';
+  }catch{if(stillHere()&&rev===seq){put(content);status.textContent='Сводка недоступна. Нажмите «Обновить цифры».';}}
+ }
+ setTimeout(()=>{if(stillHere())refresh()},0);
+ return box;
+}
 export async function decisions25(root,me,go,mobile){
  if(me.role!=='admin'||ctx.workspace?.mode==='partner')throw Error('Раздел доступен администратору');
  const kinds=[['profiles','status=eq.pending','Заявки на вход','users'],['deals','status=eq.new','Новые сделки','send'],['payouts','status=eq.pending','Выплаты','wallet'],['tasks','status=eq.open&due_at=lt.'+encodeURIComponent(new Date().toISOString()),'Задачи с просрочкой','clock']];
@@ -190,6 +222,7 @@ export async function decisions25(root,me,go,mobile){
  if(ctx.me?.id!==me.id||ctx.me.role!=='admin')return;
  put(root,h('div',{class:'x-day'},h('div',{class:'x-hero'},h('div',{class:'x-copy'},h('div',{class:'x-kicker'},'Управление студией'),h('h1',{},'Решения'),h('div',{class:'x-meta'},'Обновлено в '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})),action('Обновить',()=>decisions25(root,me,go,mobile),'repeat','x-lime')),doc.dataset.studio==='paper'?art25():jewel25()),
  h('div',{class:'x-decisions'},kinds.map(([,filter,label,glyph],i)=>h(mobile?'div':'button',{class:'x-short',...(mobile?{}:{onclick:()=>go(i===3?'a-tasks':'a-requests')})},h('span',{class:'x-icon',dataset:{rank:[3,0,2,1][i]}},icon(glyph)),h('strong',{},counts[i]),h('b',{},label)))),
+ managerPanel(me,go,mobile),
  mobile?h('div',{class:'x-short'},h('p',{},'Проверка заявок и подтверждение выплат доступны в Studio на ПК.'),action('Команда',()=>go('roster'),'users'),action('Партнёры',()=>go('partnerRates'),'gift'),action('Передачи',()=>go('handoffs'),'send'),action('Моя работа',()=>go('today'),'home')):null));
 }
 
