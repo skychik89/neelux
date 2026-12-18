@@ -1,5 +1,5 @@
 {
-  "version": "9395e91338087e84",
+  "version": "61780ba33e595255",
   "assets": [
     "browser-bridge.js",
     "client-brief.js",
@@ -47,6 +47,7 @@
     "shared--partner-commission.js",
     "shared--partner-workspace.js",
     "shared--partner.css",
+    "shared--presence255.js",
     "shared--prism-icons.webp",
     "shared--prism25.webp",
     "shared--session-manager.js",

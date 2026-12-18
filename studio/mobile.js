@@ -1,3 +1,4 @@
+import {beginVisit,enterCabinet} from './shared--presence255.js';
 import {managerHelp,coachPanel} from './shared--coach-panel.js';
 import {requireTelegram,closeLink,linking} from './shared--telegram-entry.js';
 import {enterStudio,resetEntry} from './shared--entry25.js';
@@ -182,12 +183,13 @@ async function boot(){closeLink();if(pendingInvite&&!inviteCompleting)return inv
  if(me.status!=='active'){put(root,card(h('h1',{},'Доступ пока ограничен'),note('Обратитесь к руководителю.'),button('Проверить доступ',()=>boot(),'btn primary'),button('Выйти',logout)));return;}
  const workspace=await cloud.rpc('current_workspace');if(stamp!==epoch)return;
  if(workspace?.mode!=='partner'){
+  beginVisit(me,'mobile',()=>stamp===epoch);
   const ready=await requireTelegram({me,valid:()=>stamp===epoch,again:boot,
    logout:async()=>{submittedTeamInvite=false;reset();try{await cloud.signOut()}finally{await login()}}});
   if(!ready||stamp!==epoch)return;
  }
  ctx.me=me;ctx.workspace=workspace;
- team=await cloud.teamSettings();if(stamp!==epoch)return;ctx.team=team;if(ctx.workspace.mode!=='partner')bindBriefs(me);await window.NeeluxAppearance.bind(me.id);if(stamp!==epoch)return;enterStudio(me,ctx.workspace);$('account-label').textContent=me.display_name||me.username;renderNav('today');await route();
+ team=await cloud.teamSettings();if(stamp!==epoch)return;ctx.team=team;if(ctx.workspace.mode!=='partner')bindBriefs(me);await window.NeeluxAppearance.bind(me.id);if(stamp!==epoch)return;enterStudio(me,ctx.workspace);$('account-label').textContent=me.display_name||me.username;renderNav('today');await route();if(stamp===epoch&&ctx.workspace?.mode!=='partner')enterCabinet(me);
  }catch(e){if(stamp!==epoch)return;if(e.code==='auth')return login();put(root,card(h('h1',{},'Не удалось подключиться'),h('p',{class:'m-error'},e.message),note('Вход сохранён. Данные не удалялись.'),button('Повторить',boot,'btn primary'),button('Выйти из этого аккаунта',logout,'btn ghost')));}}
 async function logout(){if(!await confirmBox('Выйти из Studio?','Данные в базе останутся. Несохранённые изменения и черновик AI на телефоне будут закрыты. Для повторного входа понадобятся логин и пароль.','Выйти'))return;submittedTeamInvite=false;history.replaceState(null,'',location.pathname+location.search+'#today');reset();await cloud.signOut();await login();}
 async function route({force=false}={}){if(!ctx.me)return;const target=location.hash||'#today';if(dirtyCheck()&&(force||target!==currentHash)){if(!await discardChanges()){history.replaceState(null,'',currentHash);return;}}activeWriter?.abort();activeWriter=null;dirtyCheck=()=>false;const me=ctx.me,stamp=epoch,seq=++routeSeq;const raw=location.hash.slice(1)||'today',[name,id]=raw.split('/');const routeName=Object.hasOwn(names,name)?name:'today';const previous=currentHash,prevNav=U25.navKey25($('mobile-nav'));renderNav(routeName);

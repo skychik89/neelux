@@ -134,7 +134,7 @@ export async function roster(root){
   const found=state.people.filter(p=>(!k||p.status===k||(k==='bot'&&!p.linked)||(k==='warnings'&&p.warnings)||(k==='overdue'&&p.overdue))&&(p.name+' '+p.login).toLowerCase().includes(q.value.toLowerCase().trim()));
   put(list,...(found.length?found.map(p=>details(p.name+' · @'+p.login+' · '+({active:'Активен',pending:'На рассмотрении',blocked:'Доступ закрыт'}[p.status]||p.status),
    row(tag(({admin:'Администратор',leader:'Лидер',worker:'Сотрудник'})[p.role]||p.role),tag(p.linked?'Бот подключён':'Нет привязки'),tag('Просрочки · '+p.overdue),tag('Активные замечания · '+p.warnings)),
-   sub('Регистрация · '+date(p.joined)),sub('Последняя активность · '+date(p.last)),sub('Последняя смена · '+date(p.shift)),sub('Пригласил · '+(p.inviter||'Не указан')),
+   sub('Регистрация · '+date(p.joined)),sub('Авторизация · '+date(p.authorized)),sub('Открытие Studio'+(p.device==='pc'?' (ПК)':p.device==='mobile'?' (телефон)':'')+' · '+date(p.opened)),sub('Активность в кабинете · '+date(p.last)),p.refreshed?sub('Обновление сессии · '+date(p.refreshed)+' (возможно в фоне)'):null,sub('Последняя смена · '+date(p.shift)),sub('Пригласил · '+(p.inviter||'Не указан')),
    state.warnings.filter(w=>w.user_id===p.id).map(w=>box(sub(date(w.created_at)+' · '+({active:'Открыто',revoked:'Отменено',closed:'Закрыто'}[w.status]||w.status)),h('p',{},w.reason),w.status==='active'?action('Отменить',()=>revoke(w)):null)))):[sub('По этому фильтру никого нет.')]));
  }
  filter.onchange=q.oninput=draw;

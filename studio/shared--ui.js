@@ -19,7 +19,7 @@ export function link(url, text) {try {const u = new URL(url); if (['http:','http
 export const host = url => {try {return new URL(url).hostname.replace(/^www\./, '');} catch {return url;}};
 export const fmt = (t, opts = {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) => t ? new Date(t).toLocaleString('ru-RU', opts) : '—';
 export const fmtDate = t => fmt(t, {day:'numeric', month:'long'});
-export const ago = t => {if (!t) return 'никогда'; const m = Math.round((Date.now() - new Date(t)) / 60000); if (m < 2) return 'онлайн'; if (m < 60) return `${m} мин назад`; const hh = Math.round(m / 60); if (hh < 24) return `${hh} ч назад`; return `${Math.round(hh / 24)} дн назад`;};
+export const ago = t => {if (!t||!Number.isFinite(Date.parse(t))) return 'нет отметки'; const m = Math.round((Date.now() - new Date(t)) / 60000); if (m < 2) return 'онлайн'; if (m < 60) return `${m} мин назад`; const hh = Math.round(m / 60); if (hh < 24) return `${hh} ч назад`; return `${Math.round(hh / 24)} дн назад`;};
 export const plural = (n, one, few, many) => {const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? many : b > 1 && b < 5 ? few : b === 1 ? one : many;};
 export const initials = name => String(name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 export function avatar(name, cls = '') {const hue = [...String(name)].reduce((a, c) => a + c.charCodeAt(0), 0) % 360; return h('span', {class:'avatar ' + cls, style:`--hue:${hue}`}, initials(name));}
