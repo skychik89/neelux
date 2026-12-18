@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Neelux Studio · Windows 25.4.0</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 45% 0,#263027,transparent 58%),#0e1114;color:#fff;font:16px/1.53 system-ui,sans-serif;padding:18px}main{max-width:510px;padding:clamp(22px,6vw,42px);border:1px solid #ffffff25;border-radius:30px;background:#1a1e22;box-shadow:0 20px 70px #0005}h1{font-size:clamp(28px,6vw,42px);line-height:1.04;letter-spacing:-.05em;margin:19px 0 15px}p,summary{color:#c1c8cc}header{color:#d5fa61;font-weight:650;letter-spacing:.1em;font-size:13px}button,a#save{font:inherit;font-weight:700;display:block;width:100%;text-decoration:none;padding:15px 9px;border:none;border-radius:15px;background:#d6fb55;color:#151c0e;text-align:center;cursor:pointer;margin-top:24px}button:disabled{opacity:.7;cursor:progress}progress{width:100%;height:9px;accent-color:#d6fb55}footer{margin-top:24px;border-top:1px solid #ffffff25;padding-top:18px}a{color:#d5fa61}small,#status{font-size:14px}code{overflow-wrap:anywhere}summary{cursor:pointer;font-size:14px}[hidden]{display:none!important}</style></head>
+<body><main><header>NEELUX STUDIO　/　25.4.0</header>
+<h1>Studio для Windows</h1>
+<p>Полный установщик для 64-разрядной Windows. Дождитесь проверки файла и запустите его на компьютере.</p>
+<button type="button" id="get">Скачать · 115 МБ</button>
+<a id="save" hidden>Сохранить файл ещё раз</a>
+<progress id="progress" hidden max="114668254" value="0"></progress>
+<p id="status" role="status">Уже работаете в Studio? Сохраните изменения и выберите «Настройки» → «Проверить обновления».</p>
+<details><summary>Контрольная сумма SHA-256</summary><code id="digest">e3e5c99c974255d865a8fb3e610c077148e8c518e029a0dc3f62ad7df602817c</code></details>
+<footer><small>С телефона? <a href="https://neelux.space/studio/">Открыть мобильную Studio</a></small></footer></main>
+<script>
+const files=[{"u":"https://tvjbiufcgdmfhmifmnxe.supabase.co/storage/v1/object/public/releases/app/Neelux-Studio-Setup-25.4.0.exe.part0","bytes":16000000,"sha":"5a7f256f27cb845648900c9ce7f12500a257f19223697b7261e8eeffd9eab8eb"},{"u":"https://tvjbiufcgdmfhmifmnxe.supabase.co/storage/v1/object/public/releases/app/Neelux-Studio-Setup-25.4.0.exe.part1","bytes":16000000,"sha":"533efe329af2b9be61b2b709a11b7ae6f844e9fb348d9abb96dabe9910e76309"},{"u":"https://tvjbiufcgdmfhmifmnxe.supabase.co/storage/v1/object/public/releases/app/Neelux-Studio-Setup-25.4.0.exe.part2","bytes":16000000,"sha":"12fa9bc412f3fb7bce12df2edfd195d55a1c03696d14e8732dcea9cf26e6b835"},{"u":"https://tvjbiufcgdmfhmifmnxe.supabase.co/storage/v1/object/public/releases/app/Neelux-Studio-Setup-25.4.0.exe.part3","bytes":16000000,"sha":"43f3f89e6d22168d6f79dff2b609e6a2e7abd6aa5a30d0ec89970bb287bb85d1"},{"u":"https://tvjbiufcgdmfhmifmnxe.supabase.co/storage/v1/object/public/releases/app/Neelux-Studio-Setup-25.4.0.exe.part4","bytes":16000000,"sha":"62f80b2be185294778aa0fdb94aa66e0b0f43a4a6956ecce6383bd408f30e7c9"},{"u":"https://tvjbiufcgdmfhmifmnxe.supabase.co/storage/v1/object/public/releases/app/Neelux-Studio-Setup-25.4.0.exe.part5","bytes":16000000,"sha":"2eed6f730fd92cde0d0f52ea7b7d47b82e087713347719a60479eb42e1dc4d32"},{"u":"https://tvjbiufcgdmfhmifmnxe.supabase.co/storage/v1/object/public/releases/app/Neelux-Studio-Setup-25.4.0.exe.part6","bytes":16000000,"sha":"8819e012a5554de486ff29b453d045491c371a34208b52d4da6eeefbb911ed7e"},{"u":"https://tvjbiufcgdmfhmifmnxe.supabase.co/storage/v1/object/public/releases/app/Neelux-Studio-Setup-25.4.0.exe.part7","bytes":2668254,"sha":"2d727e5ac4cb9d187dcc5aacc736e08195c950eff911848ea3d116e4cf4e6f25"}],get=document.querySelector('#get'),bar=document.querySelector('progress'),save=document.querySelector('#save'),note=document.querySelector('#status');
+const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
+const buf=new Array(files.length);
+async function part(i){
+ for(let attempt=0;attempt<3;attempt++){
+  const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),90000);
+  try{
+   const r=await fetch(files[i].u,{signal:ctrl.signal,credentials:'omit'});
+   if(!r.ok)throw Error();
+   const b=await r.arrayBuffer();
+   if(b.byteLength!==files[i].bytes||await digest(b)!==files[i].sha)throw Error();
+   buf[i]=b;bar.value+=b.byteLength;get.textContent='Загрузка · '+Math.floor(bar.value/bar.max*100)+'%';return;
+  }catch(e){if(attempt===2)throw e;await new Promise(r=>setTimeout(r,1400))}finally{clearTimeout(timeout)}
+ }
+}
+get.onclick=async()=>{
+ get.disabled=true;bar.hidden=false;note.textContent='Оставьте страницу открытой до завершения проверки.';get.textContent='Загрузка…';
+ try{
+  for(let i=0;i<files.length;i+=2){
+    const results=await Promise.allSettled([i,i+1].filter(j=>files[j]&&!buf[j]).map(part));
+    if(results.some(r=>r.status==='rejected'))throw Error()
+  }
+  note.textContent='Проверяем установщик…';
+  const file=new Blob(buf,{type:'application/octet-stream'});
+  if(file.size!==bar.max||await digest(await file.arrayBuffer())!==document.querySelector('#digest').textContent)throw Error();
+  buf.fill(null);save.href=URL.createObjectURL(file);save.download='Neelux-Studio-Setup-25.4.0.exe';get.hidden=bar.hidden=true;save.hidden=false;
+  note.textContent='Проверка пройдена. Если загрузка не началась, нажмите кнопку ещё раз.';save.click();
+ }catch(e){get.disabled=false;get.textContent='Продолжить загрузку';note.textContent='Не удалось загрузить и проверить файл. Проверьте соединение и повторите попытку в браузере на ПК.'}
+};
+</script></body></html>
