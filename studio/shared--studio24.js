@@ -145,14 +145,14 @@ export async function roster(root){
 
 export function quickMenu(go,isMobile){
  const modern=Boolean(document.documentElement.dataset.studio);
- const paths=[['Вакансии','vacancies'],['Услуги и цены','offers'],['Передать клиента','handoffs'],['Пригласить друга','invite'],['Мои задачи','tasks'],['Шаблоны','templates'],['Кейсы студии','cases'],['Скрипт звонка',isMobile?'callGuide':'calls'],['Баланс',isMobile?'balance':'money'],['Neelux AI','ai'],['Оформление','settings']];
+ const paths=[['Вакансии','vacancies'],['Услуги и цены','offers'],['Передать клиента','handoffs'],['Пригласить друга','invite'],['Мои задачи','tasks'],['Шаблоны','templates'],['Кейсы студии','cases'],['Тренажёр возражений','trainer'],['Скрипт звонка',isMobile?'callGuide':'calls'],['Баланс',isMobile?'balance':'money'],['Neelux AI','ai'],['Оформление','settings']];
  if(modern)paths.unshift(['Мои клиенты','clients'],['Сообщения','messages']);
  if(ctx.me.role==='admin')paths.unshift(['Люди и дисциплина','roster']);
  const d=h('dialog',{class:'modal nx-panel nx-quick'+(modern?' p-fast':'')}),input=field('Найти действие',{type:'search'}),body=panel();
  function draw(){
   const actions=paths.filter(([t])=>t.toLowerCase().includes(input.value.toLowerCase().trim())).map(([t,id])=>{
     const item=action(t,async()=>{d.close();if(modern&&id==='handoffs')return quickHandoff25(null,{mobile:isMobile});go(id)});
-    if(modern){item.classList.add('p-shortcut');item.dataset.room=({vacancies:'find',offers:'sites',handoffs:'todo',invite:'gift',tasks:'todo',templates:'chats',cases:'sites',calls:'chats',callGuide:'chats',clients:'people',messages:'chats',roster:'people',money:'cash',balance:'cash',settings:'prefs'})[id]||'spark'}
+    if(modern){item.classList.add('p-shortcut');item.dataset.room=({vacancies:'find',offers:'sites',handoffs:'todo',invite:'gift',tasks:'todo',templates:'chats',cases:'sites',calls:'chats',callGuide:'chats',trainer:'chats',clients:'people',messages:'chats',roster:'people',money:'cash',balance:'cash',settings:'prefs'})[id]||'spark'}
     return item;
    });put(body,...(actions.length?actions:[sub('Попробуйте другое слово')]));
  }
