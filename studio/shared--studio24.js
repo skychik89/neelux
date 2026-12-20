@@ -108,7 +108,7 @@ export function estimator(rate,earned){
 export async function roster(root){
  const actor=ctx.me.id;
  if(ctx.me.role!=='admin')throw Error('Только для администратора');
- const q=field('Имя или логин',{type:'search'}),filter=select('Статус сотрудника',{'':'Все сотрудники',pending:'Ожидают допуска',active:'Активные',blocked:'Заблокированы',overdue:'Просрочки',warnings:'Выговоры',bot:'Без привязки бота'});
+ const q=field('Имя, фамилия, логин или @Telegram',{type:'search'}),filter=select('Статус сотрудника',{'':'Все сотрудники',pending:'Ожидают допуска',active:'Активные',blocked:'Заблокированы',overdue:'Просрочки',warnings:'Выговоры',bot:'Без привязки бота'});
  const list=panel(),top=panel();let state;
  async function refresh(next){
   const res=next||await api('overview');if(!live(actor))return;
@@ -131,7 +131,7 @@ export async function roster(root){
  }
  function draw(){
   const k=filter.value;
-  const found=state.people.filter(p=>(!k||p.status===k||(k==='bot'&&!p.linked)||(k==='warnings'&&p.warnings)||(k==='overdue'&&p.overdue))&&(p.name+' '+p.login).toLowerCase().includes(q.value.toLowerCase().trim()));
+  const found=state.people.filter(p=>(!k||p.status===k||(k==='bot'&&!p.linked)||(k==='warnings'&&p.warnings)||(k==='overdue'&&p.overdue))&&q.value.toLowerCase().replace(/ё/g,'е').replace(/@/g,'').trim().split(/\s+/).every(v=>[p.name,p.login,p.telegram].join(' ').toLowerCase().replace(/ё/g,'е').includes(v)));
   put(list,...(found.length?found.map(p=>details(p.name+' · @'+p.login+' · '+({active:'Активен',pending:'На рассмотрении',blocked:'Доступ закрыт'}[p.status]||p.status),
    row(tag(({admin:'Администратор',leader:'Лидер',worker:'Сотрудник'})[p.role]||p.role),tag(p.linked?'Бот подключён':'Нет привязки'),tag('Просрочки · '+p.overdue),tag('Активные замечания · '+p.warnings)),
    sub('Регистрация · '+date(p.joined)),sub('Авторизация · '+date(p.authorized)),sub('Открытие Studio'+(p.device==='pc'?' (ПК)':p.device==='mobile'?' (телефон)':'')+' · '+date(p.opened)),sub('Активность в кабинете · '+date(p.last)),p.refreshed?sub('Обновление сессии · '+date(p.refreshed)+' (возможно в фоне)'):null,sub('Последняя смена · '+date(p.shift)),sub('Пригласил · '+(p.inviter||'Не указан')),
@@ -145,7 +145,7 @@ export async function roster(root){
 
 export function quickMenu(go,isMobile){
  const modern=Boolean(document.documentElement.dataset.studio);
- const paths=[['Вакансии','vacancies'],['Услуги и цены','offers'],['Передать клиента','handoffs'],['Пригласить друга','invite'],['Мои задачи','tasks'],['Шаблоны','templates'],['Кейсы студии','cases'],['Тренажёр возражений','trainer'],['Скрипт звонка',isMobile?'callGuide':'calls'],['Баланс',isMobile?'balance':'money'],['Neelux AI','ai'],['Оформление','settings']];
+ const paths=[['План и ставка','growth'],['Турниры','tourney'],['Вакансии','vacancies'],['Услуги и цены','offers'],['Передать клиента','handoffs'],['Пригласить друга','invite'],['Мои задачи','tasks'],['Шаблоны','templates'],['Кейсы студии','cases'],['Тренажёр возражений','trainer'],['Скрипт звонка',isMobile?'callGuide':'calls'],['Баланс',isMobile?'balance':'money'],['Neelux AI','ai'],['Оформление','settings']];
  if(modern)paths.unshift(['Мои клиенты','clients'],['Сообщения','messages']);
  if(ctx.me.role==='admin')paths.unshift(['Люди и дисциплина','roster']);
  const d=h('dialog',{class:'modal nx-panel nx-quick'+(modern?' p-fast':'')}),input=field('Найти действие',{type:'search'}),body=panel();

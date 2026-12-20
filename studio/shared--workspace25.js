@@ -9,7 +9,7 @@ const store=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{toast('Не 
 const styles=[['orbit','Орбита'],['paper','Бумага'],['glass','Призма'],['classic','Studio 24']];
 export function active25(){
  const value=saved(key());
- return ctx.me&&ctx.workspace?.mode!=='partner'?(styles.some(([id])=>id===value)?value:ctx.me.role==='admin'?'glass':'classic'):'classic';
+ return ctx.me&&ctx.workspace?.mode!=='partner'?(styles.some(([id])=>id===value)?value:'glass'):'classic';
 }
 export function sync25(){
  const style=active25();
@@ -138,7 +138,7 @@ export function home25(rows,{me,go,open,task,refresh,stats={},start,notice,extra
  const filters=tabs25([['all','Все'],['leads','Клиенты'],['tasks','Задачи']],filter,id=>{filter=id;limit=8;draw()});
  header.append(heroBody,doc.dataset.studio==='paper'?art25():art);
  part.append(h('div',{class:'x-line'},h('h2',{},'Очередь ',count),order),filters,list);
- const side=h('aside',{class:'x-rail'},h('div',{class:'x-short p-quick'},h('h3',{},'Быстрый доступ'),extra,
+ const side=h('aside',{class:'x-rail'},h('div',{class:'x-short p-quick'},h('h3',{},'Быстрый доступ'),action('Мой план и ставка',()=>go('growth'),'flag'),action('Турниры',()=>go('tourney'),'medal'),extra,
   action('Все задачи',()=>go('tasks'),'task'),action('Neelux AI',()=>go('ai'),'spark'),
   action('Услуги и цены',()=>go('offers'),'folder'),action('Пригласить друга',()=>go('invite'),'gift')),
   notice);

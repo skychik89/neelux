@@ -1,12 +1,12 @@
 // Personal appearance is local to the authenticated user and server, never a team setting.
 (()=>{
- const root=document.documentElement,defaults=()=>({version:1,theme:'liquid',motion:'auto',solid:false,compact:true});
+ const root=document.documentElement,defaults=()=>({version:1,theme:'white',motion:'auto',solid:false,compact:false});
  const presets=Object.freeze([{id:'black',name:'Чёрный',detail:'Тёмное жидкое стекло'},{id:'white',name:'Белый',detail:'Светлое жидкое стекло'},{id:'gray',name:'Серый',detail:'Серебристое жидкое стекло'},{id:'liquid',name:'Прозрачный',detail:'Прозрачное жидкое стекло'}].map(Object.freeze));
  const keyOf=(url,id)=>'neelux-appearance-v1:'+JSON.stringify([String(url||'').replace(/\/+$/,''),String(id)]);
  const identity=s=>s?.auth?.user?.id&&s?.serverConfig?.url?{id:s.auth.user.id,url:String(s.serverConfig.url).replace(/\/+$/,'')}:null;
- const clean=p=>({version:1,theme:presets.some(x=>x.id===p?.theme)?p.theme:'liquid',motion:p?.motion==='reduced'?'reduced':'auto',solid:p?.solid===true,compact:p?.compact!==false});
+ const clean=p=>({version:1,theme:presets.some(x=>x.id===p?.theme)?p.theme:'white',motion:p?.motion==='reduced'?'reduced':'auto',solid:p?.solid===true,compact:p?.compact!==false});
  let state=defaults(),account=null,revision=0,pending=Promise.resolve();
- function migrated(){let old;try{old=localStorage.getItem('neelux-theme');}catch{}return clean({theme:old==='dark'?'black':old==='light'?'white':old==='auto'?(matchMedia('(prefers-color-scheme:dark)').matches?'black':'white'):'liquid'});}
+ function migrated(){let old;try{old=localStorage.getItem('neelux-theme');}catch{}return clean({theme:old==='dark'?'black':old==='light'?'white':old==='auto'?(matchMedia('(prefers-color-scheme:dark)').matches?'black':'white'):'white'});}
  function apply(){root.dataset.appearance=state.theme;root.dataset.theme=state.theme==='black'?'dark':'light';root.dataset.themeMode=state.theme;root.dataset.motion=state.motion;root.dataset.transparency=state.solid?'reduced':'full';root.dataset.nav=state.compact?'compact':'expanded';root.style.colorScheme=state.theme==='black'?'dark':'light';window.dispatchEvent(new CustomEvent('neelux:appearance-changed',{detail:{...state}}));requestAnimationFrame(()=>window.NeeluxTabs?.layout?.());return {...state};}
  function reset(){revision++;account=null;state=defaults();apply();}
  async function snapshot(){return chrome.storage.local.get(['auth','serverConfig']);}

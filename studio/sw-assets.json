@@ -1,5 +1,5 @@
 {
-  "version": "2b6ea7dc86abe011",
+  "version": "77017194fb87b44c",
   "assets": [
     "browser-bridge.js",
     "client-brief.js",
@@ -17,6 +17,7 @@
     "shared--adapt.js",
     "shared--app.css",
     "shared--appearance.js",
+    "shared--arena26.js",
     "shared--beta-glass.css",
     "shared--brief-queue.js",
     "shared--call-guide.js",
@@ -36,6 +37,7 @@
     "shared--config.js",
     "shared--core.js",
     "shared--entry25.js",
+    "shared--growth26.js",
     "shared--handoff-core.js",
     "shared--handoff.js",
     "shared--knowledge-core.js",
@@ -50,6 +52,7 @@
     "shared--presence255.js",
     "shared--prism-icons.webp",
     "shared--prism25.webp",
+    "shared--season26.css",
     "shared--session-manager.js",
     "shared--studio.css",
     "shared--studio24.css",

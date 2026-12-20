@@ -9,7 +9,7 @@ export function clientQuery(id,{term='',stage='',offset=0,view='all',sort='recen
  if(view==='site'){q.set('website','not.is.null');filters.push('website.neq.');}
  if(view==='due'){q.set('remind_at','lte.'+new Date().toISOString());filters.push('stage.in.(new,contacted,replied,call)');}
  const safe=String(term).trim().replace(/[*,()."\\%:]/g,' ').slice(0,100);
- if(safe)filters.push(`or(name.ilike.*${safe}*,city.ilike.*${safe}*,niche.ilike.*${safe}*,phone_key.ilike.*${safe.replace(/\D/g,'')||safe}*)`);
+ if(safe.trim()){const words=/^[+0-9 -]+$/.test(safe)?[safe.replace(/\D/g,'')]:safe.replace(/@/g,'').trim().split(/\s+/).slice(0,6);for(const word of words.filter(Boolean))filters.push(`or(name.ilike.*${word}*,city.ilike.*${word}*,niche.ilike.*${word}*,phone_key.ilike.*${word}*,notes.ilike.*${word}*,ig.ilike.*${word}*,website.ilike.*${word}*)`);}
  if(filters.length)q.set('and','('+filters.join(',')+')');return q.toString();
 }
 export const activeLead=l=>!['client','lost'].includes(l.stage);
